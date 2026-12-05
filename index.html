@@ -2,6 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<script>
+  /* Si CURO Oficio se abre dentro de curogroup.net (/oficio), todas las rutas relativas cuelgan de /oficio/ */
+  if (location.pathname.indexOf("/oficio") === 0) document.write('<base href="/oficio/">');
+  if (window.self !== window.top) document.documentElement.classList.add("embebido");
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CURO Oficio · Prepara la acreditación de tu experiencia</title>
 <link rel="icon" href="logo.png">
@@ -48,6 +53,9 @@ footer textarea:focus{border-color:var(--teal)}
 @keyframes latido{0%,100%{box-shadow:0 0 0 0 rgba(92,201,196,.6)}50%{box-shadow:0 0 0 10px rgba(92,201,196,0)}}
 .enviar{height:52px;border-radius:12px}
 .oculto{display:none!important}
+html.embebido .brand{display:none}
+html.embebido header{justify-content:flex-end}
+html.embebido .pie{display:none}
 .pie{font-size:11px;color:var(--muted);text-align:center;padding:6px}
 </style>
 </head>
@@ -166,7 +174,7 @@ async function hablar(t){
     try{
       let src = cacheAudio.get(clave);
       if(!src){
-        const r = await fetch("/api/voz", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ texto, genero: S.genero }) });
+        const r = await fetch("api/voz", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ texto, genero: S.genero }) });
         if(r.status === 501 || r.status === 429){ vozRealDisponible = false; throw new Error("sin_voz"); }
         const d = await r.json().catch(()=>({}));
         if(!r.ok || !d.audio) throw new Error("fallo_voz");
@@ -246,7 +254,7 @@ async function terminarGrabar(){
       r.onload = () => ok(String(r.result).split(",")[1] || "");
       r.onerror = mal; r.readAsDataURL(blob);
     });
-    const resp = await fetch("/api/transcribir", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ audio: b64, tipo }) });
+    const resp = await fetch("api/transcribir", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ audio: b64, tipo }) });
     const d = await resp.json().catch(()=>({}));
     estadoMic();
     if(!resp.ok){ mostrarError(d.error || "No pude entender el audio. Prueba de nuevo o escribe tu respuesta."); return; }
@@ -291,7 +299,7 @@ function modoChat(){
 }
 
 async function pedir(modo){
-  const r = await fetch("/api/chat", { method:"POST", headers:{"Content-Type":"application/json"},
+  const r = await fetch("api/chat", { method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({ modo, mensajes: S.mensajes }) });
   const d = await r.json().catch(()=>({}));
   if(!r.ok || !d.respuesta) throw new Error(d.error || "No pude conectar. Prueba de nuevo.");
