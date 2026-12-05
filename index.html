@@ -153,20 +153,52 @@ function precargarVoz(){
   if(piperFallo) return;
   sesionPiper(VOCES_PIPER[S.genero]).catch(e => registrar("oficio-precarga", e));
 }
+/* Divide el texto en frases para empezar a hablar enseguida (la primera frase suena mientras se prepara la siguiente). */
+function enFrases(t){
+  const crudas = t.match(/[^.!?¿¡:;\n]+[.!?:;\n]*|[¿¡][^.!?]+[.!?]*/g) || [t];
+  const out = []; let acc = "";
+  for(const f of crudas.map(x=>x.trim()).filter(Boolean)){
+    acc = acc ? acc + " " + f : f;
+    if(acc.length >= 25){ out.push(acc); acc = ""; }
+  }
+  if(acc) out.length ? (out[out.length-1].length < 60 ? out[out.length-1] += " " + acc : out.push(acc)) : out.push(acc);
+  return out;
+}
+function esperarFin(){
+  return new Promise(ok => {
+    const fin = () => { reproductor.removeEventListener("ended", fin); reproductor.removeEventListener("pause", fin); ok(); };
+    reproductor.addEventListener("ended", fin); reproductor.addEventListener("pause", fin);
+  });
+}
+async function tocar(src, mio){
+  if(mio !== turnoVoz) return false;
+  reproductor.src = src;
+  try{ await reproductor.play(); }
+  catch(e){ registrar("oficio-play", e); return false; }  /* el navegador no dejó sonar: no se cambia a la voz robótica */
+  return true;
+}
 async function hablarPiper(texto, mio){
   const s = await sesionPiper(VOCES_PIPER[S.genero]);
   avisoVoz("");
   if(mio !== turnoVoz) return true;
-  const clave = "piper|" + S.genero + "|" + texto;
-  let src = cacheAudio.get(clave);
-  if(!src){
-    const wav = await s.predict(texto);
-    src = URL.createObjectURL(wav);
-    cacheAudio.set(clave, src);
+  const partes = enFrases(texto);
+  const base = "piper|" + S.genero + "|";
+  const generar = async parte => {
+    const k = base + parte;
+    let src = cacheAudio.get(k);
+    if(!src){ src = URL.createObjectURL(await s.predict(parte)); cacheAudio.set(k, src); }
+    return src;
+  };
+  let actual = await generar(partes[0]);
+  for(let i = 0; i < partes.length; i++){
+    if(mio !== turnoVoz) return true;
+    const sonando = await tocar(actual, mio);
+    const fin = sonando ? esperarFin() : Promise.resolve();
+    const proxima = i + 1 < partes.length ? generar(partes[i+1]) : null;
+    await fin;
+    if(!sonando || !proxima) return true;
+    actual = await proxima;
   }
-  if(mio !== turnoVoz) return true;
-  reproductor.src = src;
-  await reproductor.play();
   return true;
 }
 async function hablar(t){
