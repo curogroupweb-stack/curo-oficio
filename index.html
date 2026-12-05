@@ -140,7 +140,7 @@ async function hablar(t){
       let src = cacheAudio.get(clave);
       if(!src){
         const r = await fetch("/api/voz", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ texto, genero: S.genero }) });
-        if(r.status === 501){ vozRealDisponible = false; throw new Error("sin_voz"); }
+        if(r.status === 501 || r.status === 429){ vozRealDisponible = false; throw new Error("sin_voz"); }
         const d = await r.json().catch(()=>({}));
         if(!r.ok || !d.audio) throw new Error("fallo_voz");
         src = "data:audio/mpeg;base64," + d.audio;

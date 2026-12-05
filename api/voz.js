@@ -6,6 +6,27 @@ const BASE = "https://texttospeech.googleapis.com/v1";
 const IDIOMA = process.env.GOOGLE_TTS_IDIOMA || "es-ES";
 let vocesCache = null;
 
+// Límite real: antes de pedir cada audio a Google, se reserva en Supabase.
+// La función oficio_reservar_voz deja de autorizar al llegar a 900.000 caracteres en el mes
+// (margen bajo el millón gratis de Google). Si Supabase no responde, no se usa Google (para no gastar).
+async function reservarCaracteres(cantidad) {
+  const url = process.env.SUPABASE_URL;
+  const clave = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !clave) return false;
+  try {
+    const r = await fetch(`${url}/rest/v1/rpc/oficio_reservar_voz`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: clave },
+      body: JSON.stringify({ p_caracteres: cantidad })
+    });
+    if (!r.ok) { console.error("Supabase límite voz:", r.status, (await r.text()).slice(0, 200)); return false; }
+    return (await r.json()) === true;
+  } catch (e) {
+    console.error("Supabase límite voz:", e.message);
+    return false;
+  }
+}
+
 async function elegirVoz(clave, genero) {
   if (!vocesCache) {
     const r = await fetch(`${BASE}/voices?languageCode=${encodeURIComponent(IDIOMA)}&key=${encodeURIComponent(clave)}`);
@@ -40,6 +61,9 @@ module.exports = async (req, res) => {
   const texto = limpiarTexto(cuerpo && cuerpo.texto);
   const genero = cuerpo && cuerpo.genero === "hombre" ? "hombre" : "mujer";
   if (!texto) { res.status(400).json({ error: "Sin texto" }); return; }
+
+  const permitido = await reservarCaracteres(texto.length);
+  if (!permitido) { res.status(429).json({ error: "limite_mensual" }); return; }
 
   try {
     const nombre = await elegirVoz(clave, genero);
