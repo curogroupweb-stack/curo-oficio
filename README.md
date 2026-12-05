@@ -14,7 +14,9 @@ Prepara la acreditación oficial de la experiencia laboral en España, hablando.
 - `index.html` — la pantalla.
 - `logo.png` — logo de CURO.
 - `api/chat.js` — conecta con la IA (Groq). Contiene las reglas del agente.
+- `api/transcribir.js` — pasa la voz grabada a texto (Groq Whisper). Funciona también en iPhone.
+- `api/_groq.js` — ayudante: si un modelo de Groq no está disponible para la clave, elige otro automáticamente.
 
 ## Variable necesaria en Vercel
 - `GROQ_API_KEY` — la misma clave de Groq que usás en tus otros proyectos.
-- (Opcional) `GROQ_MODEL` — para cambiar el modelo de IA sin tocar el código.
+- (Opcional) `GROQ_MODEL` y `GROQ_WHISPER_MODEL` — para elegir modelos sin tocar el código.

@@ -2,7 +2,7 @@
 // Función que habla con la IA (Groq por ahora; más adelante Claude).
 // Necesita la variable de entorno GROQ_API_KEY en Vercel.
 
-const MODELO = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+const { chat } = require("./_groq.js");
 
 const REGLAS = `Sos el asistente de CURO Oficio, un servicio de CURO Group (Madrid).
 Ayudás a personas que aprendieron su oficio trabajando a preparar su solicitud de acreditación de competencias profesionales en España.
@@ -114,27 +114,14 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${clave}` },
-      body: JSON.stringify({
-        model: MODELO,
-        messages: mensajes,
-        temperature: modo === "resumen" ? 0.2 : 0.5,
-        max_tokens: modo === "resumen" ? 1500 : 400
-      })
+    const texto = await chat(clave, mensajes, {
+      temperature: modo === "resumen" ? 0.2 : 0.5,
+      max_tokens: modo === "resumen" ? 1500 : 400
     });
-    if (!r.ok) {
-      const detalle = await r.text();
-      console.error("Error de Groq:", r.status, detalle.slice(0, 500));
-      res.status(502).json({ error: "La IA no respondió. Prueba de nuevo en un momento." });
-      return;
-    }
-    const datos = await r.json();
-    const texto = datos?.choices?.[0]?.message?.content?.trim() || "";
+    if (!texto) { res.status(502).json({ error: "La IA no respondió. Prueba de nuevo en un momento." }); return; }
     res.status(200).json({ respuesta: texto });
   } catch (e) {
-    console.error("Fallo al llamar a Groq:", e);
-    res.status(500).json({ error: "Hubo un problema de conexión. Prueba de nuevo." });
+    console.error("Fallo al llamar a Groq:", e.message);
+    res.status(502).json({ error: "La IA no respondió. Prueba de nuevo en un momento." });
   }
 };

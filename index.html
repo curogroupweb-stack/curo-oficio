@@ -44,7 +44,7 @@ footer{background:#fff;border-top:1px solid var(--line);padding:10px 12px;displa
 footer textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;min-height:46px;max-height:140px;outline:none;color:var(--txt)}
 footer textarea:focus{border-color:var(--teal)}
 .mic{width:52px;height:52px;border-radius:50%;border:0;background:var(--grad);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
-.mic.escuchando{animation:latido 1s infinite}
+.mic.escuchando{animation:latido 1s infinite;background:#c0392b}
 @keyframes latido{0%,100%{box-shadow:0 0 0 0 rgba(92,201,196,.6)}50%{box-shadow:0 0 0 10px rgba(92,201,196,0)}}
 .enviar{height:52px;border-radius:12px}
 .oculto{display:none!important}
@@ -108,28 +108,68 @@ function hablar(t){
   speechSynthesis.speak(u);
 }
 
-/* ---------- Voz: dictado ---------- */
-const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, escuchando = false, base = "";
-if(Rec){
-  rec = new Rec(); rec.lang = "es-ES"; rec.interimResults = true; rec.continuous = false;
-  rec.onresult = e => {
-    let t = ""; for(let i=0;i<e.results.length;i++) t += e.results[i][0].transcript;
-    $("texto").value = (base ? base+" " : "") + t; ajustar();
-  };
-  rec.onend = () => { escuchando = false; $("bMic").classList.remove("escuchando"); };
-  rec.onerror = e => {
-    escuchando = false; $("bMic").classList.remove("escuchando");
-    if(e.error === "not-allowed") mostrarError("No tengo permiso para usar el micrófono. Revisa los permisos del navegador o escribe tu respuesta.");
-  };
+/* ---------- Voz: grabar y pasar a texto (funciona también en iPhone) ---------- */
+let grabadora = null, trozos = [], grabando = false, flujo = null, corte = null;
+function tipoAudio(){
+  if(!window.MediaRecorder) return "";
+  const t = ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/aac","audio/ogg"];
+  return t.find(x => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x)) || "";
 }
-$("bMic").onclick = () => {
-  if(!rec){ mostrarError("Tu navegador no permite dictar por voz. Prueba con Chrome, o escribe tu respuesta."); return; }
-  if(escuchando){ rec.stop(); return; }
+function estadoMic(txt){
+  $("bMic").classList.toggle("escuchando", grabando);
+  $("texto").placeholder = txt || "Toca el micrófono y habla, o escribe aquí";
+}
+async function empezarGrabar(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){
+    mostrarError("Este navegador no deja grabar audio. Abre la página en Safari o Chrome, o escribe tu respuesta."); return;
+  }
+  try{
+    flujo = await navigator.mediaDevices.getUserMedia({ audio: true });
+  }catch(e){
+    mostrarError("No tengo permiso para usar el micrófono. Acepta el permiso del navegador o abre la página en Safari o Chrome.");
+    return;
+  }
   if("speechSynthesis" in window) speechSynthesis.cancel();
-  base = $("texto").value.trim();
-  try{ rec.start(); escuchando = true; $("bMic").classList.add("escuchando"); }catch(e){}
-};
+  const tipo = tipoAudio();
+  try{ grabadora = tipo ? new MediaRecorder(flujo, { mimeType: tipo }) : new MediaRecorder(flujo); }
+  catch(e){ grabadora = new MediaRecorder(flujo); }
+  trozos = [];
+  grabadora.ondataavailable = e => { if(e.data && e.data.size) trozos.push(e.data); };
+  grabadora.onstop = terminarGrabar;
+  grabadora.start();
+  grabando = true; estadoMic("Te escucho… toca otra vez para terminar");
+  corte = setTimeout(() => { if(grabando) pararGrabar(); }, 120000);
+}
+function pararGrabar(){
+  if(!grabadora || !grabando) return;
+  grabando = false; clearTimeout(corte);
+  try{ grabadora.stop(); }catch(e){}
+}
+async function terminarGrabar(){
+  if(flujo){ flujo.getTracks().forEach(t => t.stop()); flujo = null; }
+  estadoMic("Pasando tu voz a texto…");
+  const tipo = (grabadora && grabadora.mimeType) || trozos[0]?.type || "audio/webm";
+  const blob = new Blob(trozos, { type: tipo });
+  if(blob.size < 1000){ estadoMic(); mostrarError("No se grabó nada. Toca el micrófono, habla y vuelve a tocarlo para terminar."); return; }
+  try{
+    const b64 = await new Promise((ok, mal) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result).split(",")[1] || "");
+      r.onerror = mal; r.readAsDataURL(blob);
+    });
+    const resp = await fetch("/api/transcribir", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ audio: b64, tipo }) });
+    const d = await resp.json().catch(()=>({}));
+    estadoMic();
+    if(!resp.ok){ mostrarError(d.error || "No pude entender el audio. Prueba de nuevo o escribe tu respuesta."); return; }
+    if(!d.texto){ mostrarError(d.aviso || "No te escuché bien. Prueba de nuevo."); return; }
+    const previo = $("texto").value.trim();
+    $("texto").value = (previo ? previo + " " : "") + d.texto; ajustar();
+    $("texto").focus();
+  }catch(e){
+    estadoMic(); mostrarError("Hubo un problema de conexión al pasar tu voz a texto. Prueba de nuevo.");
+  }
+}
+$("bMic").onclick = () => { if(S.ocupado && !grabando) return; grabando ? pararGrabar() : empezarGrabar(); };
 
 /* ---------- Pantalla ---------- */
 function ajustar(){ const t=$("texto"); t.style.height="auto"; t.style.height=Math.min(t.scrollHeight,140)+"px"; }
@@ -182,7 +222,7 @@ async function turnoIA(){
 async function enviar(){
   const t = $("texto").value.trim();
   if(!t || S.ocupado) return;
-  if(escuchando && rec) rec.stop();
+  if(grabando) return;
   $("texto").value=""; ajustar();
   const m = { role:"user", content:t };
   S.mensajes.push(m); guardar(); pintarMensaje(m);
