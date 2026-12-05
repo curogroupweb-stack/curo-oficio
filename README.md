@@ -15,8 +15,11 @@ Prepara la acreditación oficial de la experiencia laboral en España, hablando.
 - `logo.png` — logo de CURO.
 - `api/chat.js` — conecta con la IA (Groq). Contiene las reglas del agente.
 - `api/transcribir.js` — pasa la voz grabada a texto (Groq Whisper). Funciona también en iPhone.
+- `api/voz.js` — voces realistas de Google (Chirp 3 HD), de mujer o de hombre. Si no está configurada, usa la voz del celular.
 - `api/_groq.js` — ayudante: si un modelo de Groq no está disponible para la clave, elige otro automáticamente.
 
 ## Variable necesaria en Vercel
 - `GROQ_API_KEY` — la misma clave de Groq que usás en tus otros proyectos.
+- `GOOGLE_TTS_API_KEY` — clave de Google Cloud con la API Text-to-Speech activada.
+- (Opcional) `GOOGLE_TTS_IDIOMA` — es-ES por defecto; es-US para español latinoamericano.
 - (Opcional) `GROQ_MODEL` y `GROQ_WHISPER_MODEL` — para elegir modelos sin tocar el código.
