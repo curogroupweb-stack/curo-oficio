@@ -138,6 +138,12 @@ async function sesionPiper(id){
   }
   return piperCargando;
 }
+function registrar(donde, e){
+  try{
+    const m = (e && (e.stack || e.message)) ? (e.message + " | " + String(e.stack||"").slice(0,300)) : String(e);
+    fetch("api/registro", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ donde, mensaje: m }) }).catch(()=>{});
+  }catch(_e){}
+}
 function avisoVoz(t){
   let a = $("avisoVoz");
   if(!a){ a = document.createElement("div"); a.id = "avisoVoz"; a.className = "pensando"; $("chat").appendChild(a); }
@@ -145,7 +151,7 @@ function avisoVoz(t){
 }
 function precargarVoz(){
   if(piperFallo) return;
-  sesionPiper(VOCES_PIPER[S.genero]).catch(() => {});
+  sesionPiper(VOCES_PIPER[S.genero]).catch(e => registrar("oficio-precarga", e));
 }
 async function hablarPiper(texto, mio){
   const s = await sesionPiper(VOCES_PIPER[S.genero]);
@@ -192,7 +198,7 @@ async function hablar(t){
   /* 2) Voces gratuitas Piper */
   if(!piperFallo){
     try{ if(await hablarPiper(texto, mio)) return; }
-    catch(e){ console.error("Piper:", e); avisoVoz(""); piperFallo = true; }
+    catch(e){ console.error("Piper:", e); registrar("oficio-piper", e); avisoVoz(""); piperFallo = true; }
     if(mio !== turnoVoz) return;
   }
   /* 3) Último recurso: voz del dispositivo */

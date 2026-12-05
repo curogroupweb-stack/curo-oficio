@@ -92,8 +92,10 @@ function tarjeta(v){
       audio.src = URL.createObjectURL(wav);
       await audio.play();
       estado.textContent = `Listo · el audio tardó ${seg} s en generarse`;
+      try{ fetch("api/registro",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({donde:"voces-ok-"+v.id, mensaje:"generado en "+seg+" s"})}); }catch(_e){}
     }catch(e){
       console.error(e);
+      try{ fetch("api/registro",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({donde:"voces-"+v.id, mensaje:(e&&e.message?e.message:String(e))+" | "+String(e&&e.stack||"").slice(0,300)})}); }catch(_e){}
       estado.textContent = "No se pudo usar esta voz en este celular: " + (e && e.message ? e.message : e);
     }
     b.disabled = false; ocupado = false;
