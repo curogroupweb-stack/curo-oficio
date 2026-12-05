@@ -129,11 +129,54 @@ function hablarNavegador(t){
   u.lang = "es-ES"; if(vozEs) u.voice = vozEs; u.rate = 0.95;
   speechSynthesis.speak(u);
 }
+/* Voces gratuitas Piper (funcionan dentro del celular). Para cambiar las voces, editar estas dos líneas. */
+const VOCES_PIPER = { mujer: "es_AR-daniela-high", hombre: "es_ES-davefx-medium" };
+let piperMod = null, piperVoz = null, piperFallo = false, piperCargando = null;
+async function sesionPiper(id){
+  if(!piperMod) piperMod = await import("./piper/piper-tts-web.js");
+  if(piperVoz !== id){ piperMod.TtsSession._instance = null; piperVoz = id; piperCargando = null; }
+  if(!piperCargando){
+    piperCargando = piperMod.TtsSession.create({ voiceId: id, progress: p => {
+      if(p && p.total && /\.onnx$/.test(p.url)){
+        const pct = Math.round(p.loaded * 100 / p.total);
+        avisoVoz(pct < 100 ? "Preparando la voz (solo la primera vez): " + pct + "%" : "");
+      }
+    }});
+    piperCargando.catch(() => { piperCargando = null; });
+  }
+  return piperCargando;
+}
+function avisoVoz(t){
+  let a = $("avisoVoz");
+  if(!a){ a = document.createElement("div"); a.id = "avisoVoz"; a.className = "pensando"; $("chat").appendChild(a); }
+  a.textContent = t; if(!t) a.remove(); else bajar();
+}
+function precargarVoz(){
+  if(piperFallo) return;
+  sesionPiper(VOCES_PIPER[S.genero]).catch(() => {});
+}
+async function hablarPiper(texto, mio){
+  const s = await sesionPiper(VOCES_PIPER[S.genero]);
+  avisoVoz("");
+  if(mio !== turnoVoz) return true;
+  const clave = "piper|" + S.genero + "|" + texto;
+  let src = cacheAudio.get(clave);
+  if(!src){
+    const wav = await s.predict(texto);
+    src = URL.createObjectURL(wav);
+    cacheAudio.set(clave, src);
+  }
+  if(mio !== turnoVoz) return true;
+  reproductor.src = src;
+  await reproductor.play();
+  return true;
+}
 async function hablar(t){
   callar();
   const mio = turnoVoz;
   const texto = t.replace(/[*#_]/g,"").trim();
   if(!texto) return;
+  /* 1) Voces de Google, solo si están configuradas y hay cupo gratis en el mes */
   if(vozRealDisponible){
     const clave = S.genero + "|" + texto;
     try{
@@ -154,6 +197,13 @@ async function hablar(t){
       if(mio !== turnoVoz) return;
     }
   }
+  /* 2) Voces gratuitas Piper */
+  if(!piperFallo){
+    try{ if(await hablarPiper(texto, mio)) return; }
+    catch(e){ console.error("Piper:", e); avisoVoz(""); piperFallo = true; }
+    if(mio !== turnoVoz) return;
+  }
+  /* 3) Último recurso: voz del dispositivo */
   hablarNavegador(texto);
 }
 function elegirGenero(g){
@@ -286,15 +336,15 @@ async function enviar(){
 }
 $("bEnviar").onclick = enviar;
 
-document.querySelectorAll("[data-genero]").forEach(b => b.onclick = () => { elegirGenero(b.dataset.genero); desbloquearAudio(); hablar("Hola, te voy a hablar con esta voz."); });
-$("bEmpezar").onclick = () => { desbloquearAudio(); modoChat(); turnoIA(); };
+document.querySelectorAll("[data-genero]").forEach(b => b.onclick = () => { elegirGenero(b.dataset.genero); desbloquearAudio(); precargarVoz(); });
+$("bEmpezar").onclick = () => { desbloquearAudio(); modoChat(); precargarVoz(); turnoIA(); };
 
 $("bVoz").onclick = () => {
   S.voz = !S.voz; $("bVoz").classList.toggle("on", S.voz);
   $("bVoz").textContent = S.voz ? "🔊 Voz" : "🔈 Voz apagada";
   if(!S.voz) callar();
 };
-$("bGenero").onclick = () => { elegirGenero(S.genero === "mujer" ? "hombre" : "mujer"); if(S.voz){ desbloquearAudio(); hablar(S.genero === "hombre" ? "Hola, ahora te hablo con esta voz." : "Hola, ahora te hablo con esta voz."); } };
+$("bGenero").onclick = () => { elegirGenero(S.genero === "mujer" ? "hombre" : "mujer"); if(S.voz){ desbloquearAudio(); hablar("Hola, ahora te hablo con esta voz."); } };
 
 $("bNuevo").onclick = () => {
   if(!confirmarNuevo()) return;
