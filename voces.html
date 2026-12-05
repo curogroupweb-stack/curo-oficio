@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CURO Oficio · Prueba de voces</title>
+<link rel="icon" href="logo.png">
+<style>
+:root{--navy:#121a3a;--teal:#5cc9c4;--blue:#2f5ae8;--violet:#6636e0;--grad:linear-gradient(90deg,#5cc9c4,#2f5ae8 55%,#6636e0);--grad2:linear-gradient(90deg,#2f5ae8,#6636e0);--bg:#f1f3fa;--line:#dde1ee;--txt:#121a3a;--muted:#6a7090}
+*{box-sizing:border-box}
+html,body{margin:0;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--txt);background:var(--bg)}
+#app{max-width:760px;margin:0 auto}
+header{background:#fff;border-bottom:3px solid transparent;border-image:var(--grad) 1;display:flex;align-items:center;gap:8px;padding:8px 12px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px}
+.brand .logo{width:34px;height:38px;background:url(logo.png) center/contain no-repeat}
+.brand small{font-weight:500;font-size:11px;color:var(--muted)}.brand small b{color:var(--teal);font-weight:600}
+main{padding:14px}
+h1{font-size:21px;margin:6px 0}
+p{line-height:1.55;color:var(--muted)}
+.voz{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.voz h2{font-size:17px;margin:0 0 2px}
+.voz .info{font-size:13px;color:var(--muted)}
+.btn{border:0;background:var(--grad2);color:#fff;border-radius:10px;padding:11px 16px;font-size:15px;cursor:pointer;margin-top:10px}
+.btn:disabled{opacity:.6}
+.barra{height:6px;background:#eef0f6;border-radius:4px;margin-top:10px;overflow:hidden;display:none}
+.barra i{display:block;height:100%;width:0;background:var(--grad)}
+.estado{font-size:13px;margin-top:6px;color:#1d6f6b;min-height:18px}
+textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:15px;min-height:70px}
+.pie{font-size:11px;color:var(--muted);text-align:center;padding:10px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><div class="brand"><div class="logo"></div><div>CURO Oficio<br><small><b>Descubre</b> lo que importa · CURO Group</small></div></div></header>
+  <main>
+    <h1>Prueba de voces gratuitas</h1>
+    <p>Estas voces funcionan dentro del celular, sin costo. La primera vez que tocas «Escuchar», el celular descarga la voz (unos 60 MB, mejor con wifi) y tarda un poco. Después queda guardada y es mucho más rápido.</p>
+    <p><b>Texto de prueba</b> (puedes cambiarlo):</p>
+    <textarea id="texto">Hola, soy tu asistente de CURO Oficio. Te voy a hacer unas preguntas sobre tu trabajo, de a una por vez. Puedes responder hablando o escribiendo.</textarea>
+    <div id="lista"></div>
+  </main>
+  <div class="pie">© 2026 CURO Group · Todos los derechos reservados</div>
+</div>
+
+<script type="module">
+import * as tts from "./piper/piper-tts-web.js";
+
+const VOCES = [
+  { id: "es_AR-daniela-high", nombre: "Daniela", info: "Mujer · Argentina · calidad alta" },
+  { id: "es_MX-claude-high",  nombre: "Claude",  info: "Mujer · México · calidad alta" },
+  { id: "es_ES-davefx-medium", nombre: "Dave",   info: "Hombre · España · calidad media" },
+  { id: "es_MX-ald-medium",   nombre: "Ald",     info: "Hombre · México · calidad media" }
+];
+
+const audio = new Audio();
+let vozCargada = null;
+let ocupado = false;
+
+async function sesion(id, alProgresar){
+  if(vozCargada !== id){ tts.TtsSession._instance = null; }
+  const s = await tts.TtsSession.create({ voiceId: id, progress: alProgresar });
+  vozCargada = id;
+  return s;
+}
+
+function tarjeta(v){
+  const d = document.createElement("div"); d.className = "voz";
+  d.innerHTML = `<h2>${v.nombre}</h2><div class="info">${v.info}</div>
+    <button class="btn">Escuchar</button>
+    <div class="barra"><i></i></div><div class="estado"></div>`;
+  const b = d.querySelector(".btn"), barra = d.querySelector(".barra"), relleno = d.querySelector(".barra i"), estado = d.querySelector(".estado");
+  b.onclick = async () => {
+    if(ocupado) return;
+    ocupado = true; b.disabled = true; audio.pause();
+    try{ audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; audio.play().catch(()=>{}); }catch(e){}
+    const t0 = performance.now();
+    estado.textContent = vozCargada === v.id ? "Preparando…" : "Descargando la voz…";
+    try{
+      const s = await sesion(v.id, p => {
+        if(p && p.total && /\.onnx$/.test(p.url)){
+          barra.style.display = "block";
+          const pct = Math.round(p.loaded * 100 / p.total);
+          relleno.style.width = pct + "%";
+          estado.textContent = "Descargando la voz… " + pct + "%";
+        }
+      });
+      estado.textContent = "Generando el audio…";
+      const t1 = performance.now();
+      const wav = await s.predict(document.getElementById("texto").value.trim() || "Hola");
+      const seg = ((performance.now() - t1) / 1000).toFixed(1);
+      barra.style.display = "none";
+      audio.src = URL.createObjectURL(wav);
+      await audio.play();
+      estado.textContent = `Listo · el audio tardó ${seg} s en generarse`;
+    }catch(e){
+      console.error(e);
+      estado.textContent = "No se pudo usar esta voz en este celular: " + (e && e.message ? e.message : e);
+    }
+    b.disabled = false; ocupado = false;
+  };
+  return d;
+}
+VOCES.forEach(v => document.getElementById("lista").appendChild(tarjeta(v)));
+</script>
+</body>
+</html>
