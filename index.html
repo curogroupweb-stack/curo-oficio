@@ -28,7 +28,7 @@ main{flex:1;overflow-y:auto;padding:14px}
 .inicio h1{font-size:24px;margin:10px 0 6px}
 .inicio p{color:var(--muted);line-height:1.55;margin:8px 0}
 .inicio .grande{font-size:18px;padding:14px 26px;border-radius:12px;margin-top:14px}
-.aviso{font-size:13px;color:var(--muted);background:#f7f8fb;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:16px;text-align:left;line-height:1.5}
+.aviso{margin:4px 0 10px;font-size:13px;color:var(--muted);background:#f7f8fb;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:16px;text-align:left;line-height:1.5}
 .msg{max-width:88%;padding:11px 14px;border-radius:14px;margin:8px 0;line-height:1.55;font-size:16px;white-space:pre-wrap;word-wrap:break-word}
 .msg.ia{background:#fff;border:1px solid var(--line);border-top-left-radius:4px}
 .msg.yo{background:var(--grad2);color:#fff;margin-left:auto;border-top-right-radius:4px}
@@ -62,22 +62,6 @@ footer textarea:focus{border-color:var(--teal)}
   </header>
 
   <main id="zona">
-    <section class="inicio" id="inicio">
-      <img src="logo.png" alt="CURO">
-      <h1>Tu experiencia vale</h1>
-      <p>Si aprendiste tu oficio trabajando, en España puedes pedir que te lo reconozcan de forma oficial.</p>
-      <p>Te hago unas preguntas para ver si puedes presentarte y para conocer bien tu trabajo. Puedes responder <b>hablando</b> o escribiendo.</p>
-      <p style="margin-top:16px"><b>¿Con qué voz quieres que te hable?</b></p>
-      <div style="display:flex;gap:10px;justify-content:center">
-        <button class="btn on" data-genero="mujer">Voz de mujer</button>
-        <button class="btn" data-genero="hombre">Voz de hombre</button>
-      </div>
-      <button class="btn primary grande" id="bEmpezar">Empezar</button>
-      <div class="aviso">
-        <b>Importante:</b> CURO Oficio te ayuda a <b>preparar</b> el trámite. No es un organismo oficial: la acreditación la da siempre la administración de tu comunidad autónoma.<br><br>
-        <b>Tus datos:</b> en esta versión de prueba tus respuestas no se guardan en CURO; se borran al cerrar la página. Las respuestas las procesa un servicio de inteligencia artificial. No compartas números de documentos ni datos de salud.
-      </div>
-    </section>
     <div id="chat"></div>
   </main>
 
@@ -302,7 +286,7 @@ function pensando(si){
   S.ocupado = si; $("bEnviar").disabled = si; $("bResumen").disabled = si;
 }
 function modoChat(){
-  $("inicio").classList.add("oculto"); $("barra").classList.remove("oculto");
+  $("barra").classList.remove("oculto");
   ["bVoz","bGenero","bResumen","bNuevo"].forEach(id=>$(id).classList.remove("oculto"));
 }
 
@@ -336,8 +320,23 @@ async function enviar(){
 }
 $("bEnviar").onclick = enviar;
 
-document.querySelectorAll("[data-genero]").forEach(b => b.onclick = () => { elegirGenero(b.dataset.genero); desbloquearAudio(); precargarVoz(); });
-$("bEmpezar").onclick = () => { desbloquearAudio(); modoChat(); precargarVoz(); turnoIA(); };
+const SALUDO = "¡Hola! Soy el asistente de CURO Oficio. Te voy a hacer unas preguntas para ver si puedes pedir que te reconozcan de forma oficial tu experiencia de trabajo, y después para conocer bien lo que haces. Puedes responder hablando, con el micrófono, o escribiendo. Para empezar: ¿a qué te dedicas?";
+function pintarAviso(){
+  const d = document.createElement("div"); d.className = "aviso";
+  d.innerHTML = "<b>Importante:</b> CURO Oficio te ayuda a <b>preparar</b> el trámite. No es un organismo oficial: la acreditación la da siempre la administración de tu comunidad autónoma. Tus respuestas las procesa un servicio de inteligencia artificial; no compartas números de documentos ni datos de salud.";
+  $("chat").appendChild(d);
+}
+function empezarConversacion(){
+  $("chat").innerHTML = ""; pintarAviso();
+  const m = { role:"assistant", content: SALUDO };
+  S.mensajes = [m]; guardar(); pintarMensaje(m);
+}
+/* La voz y su descarga se activan con el primer toque de la persona (los navegadores no dejan sonar antes). */
+let primerToque = false;
+document.addEventListener("pointerdown", () => {
+  if(primerToque) return; primerToque = true;
+  desbloquearAudio(); if(S.voz) precargarVoz();
+}, { capture: true });
 
 $("bVoz").onclick = () => {
   S.voz = !S.voz; $("bVoz").classList.toggle("on", S.voz);
@@ -348,7 +347,7 @@ $("bGenero").onclick = () => { elegirGenero(S.genero === "mujer" ? "hombre" : "m
 
 $("bNuevo").onclick = () => {
   if(!confirmarNuevo()) return;
-  S.mensajes=[]; guardar(); $("chat").innerHTML=""; callar(); desbloquearAudio(); turnoIA();
+  callar(); empezarConversacion(); if(S.voz) hablar(SALUDO);
 };
 function confirmarNuevo(){
   if(S.mensajes.length < 3) return true;
@@ -396,7 +395,9 @@ function descargar(t){
 /* ---------- Al abrir: recuperar la conversación si se recargó la página ---------- */
 elegirGenero(S.genero);
 const previos = cargar();
-if(previos.length){ S.mensajes = previos; modoChat(); previos.forEach(pintarMensaje); }
+modoChat();
+if(previos.length){ S.mensajes = previos; pintarAviso(); previos.forEach(pintarMensaje); }
+else { empezarConversacion(); }
 </script>
 </body>
 </html>
