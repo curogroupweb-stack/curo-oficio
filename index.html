@@ -95,12 +95,13 @@ function cargar(){ try{ return JSON.parse(sessionStorage.getItem("curoOficio")||
 /* Sonido con Web Audio: una sola "salida" desbloqueada con el primer toque; evita cortes entre frases en iPhone. */
 let ctxAudio = null, fuenteActual = null;
 const cacheAudio = new Map();
+function modoSonido(tipo){ try{ if(navigator.audioSession) navigator.audioSession.type = tipo; }catch(_e){} }
 function contexto(){
   if(!ctxAudio){
     const C = window.AudioContext || window.webkitAudioContext;
     if(!C) return null;
     ctxAudio = new C();
-    try{ if(navigator.audioSession) navigator.audioSession.type = "playback"; }catch(_e){}
+    modoSonido("playback");
   }
   return ctxAudio;
 }
@@ -277,9 +278,11 @@ async function empezarGrabar(){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){
     mostrarError("Este navegador no deja grabar audio. Abre la página en Safari o Chrome, o escribe tu respuesta."); return;
   }
+  modoSonido("play-and-record");
   try{
     flujo = await navigator.mediaDevices.getUserMedia({ audio: true });
   }catch(e){
+    registrar("oficio-mic-permiso", e); modoSonido("playback");
     mostrarError("No tengo permiso para usar el micrófono. Acepta el permiso del navegador o abre la página en Safari o Chrome.");
     return;
   }
@@ -301,10 +304,12 @@ function pararGrabar(){
 }
 async function terminarGrabar(){
   if(flujo){ flujo.getTracks().forEach(t => t.stop()); flujo = null; }
+  modoSonido("playback");
+  try{ if(ctxAudio && ctxAudio.state !== "running") ctxAudio.resume(); }catch(_e){}
   estadoMic("Pasando tu voz a texto…");
   const tipo = (grabadora && grabadora.mimeType) || trozos[0]?.type || "audio/webm";
   const blob = new Blob(trozos, { type: tipo });
-  if(blob.size < 1000){ estadoMic(); mostrarError("No se grabó nada. Toca el micrófono, habla y vuelve a tocarlo para terminar."); return; }
+  if(blob.size < 1000){ registrar("oficio-mic-vacio", { message: "tamaño " + blob.size + " tipo " + tipo }); estadoMic(); mostrarError("No se grabó nada. Toca el micrófono, habla y vuelve a tocarlo para terminar."); return; }
   try{
     const b64 = await new Promise((ok, mal) => {
       const r = new FileReader();
@@ -314,7 +319,7 @@ async function terminarGrabar(){
     const resp = await fetch("api/transcribir", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ audio: b64, tipo }) });
     const d = await resp.json().catch(()=>({}));
     estadoMic();
-    if(!resp.ok){ mostrarError(d.error || "No pude entender el audio. Prueba de nuevo o escribe tu respuesta."); return; }
+    if(!resp.ok){ registrar("oficio-mic-transcribir", { message: "estado " + resp.status + " " + (d.error||"") }); mostrarError(d.error || "No pude entender el audio. Prueba de nuevo o escribe tu respuesta."); return; }
     if(!d.texto){ mostrarError(d.aviso || "No te escuché bien. Prueba de nuevo."); return; }
     const previo = $("texto").value.trim();
     $("texto").value = (previo ? previo + " " : "") + d.texto; ajustar();
