@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CURO Oficio · Prepara la acreditación de tu experiencia</title>
+<link rel="icon" href="logo.png">
+<meta name="description" content="CURO Oficio te ayuda a preparar la acreditación oficial de tu experiencia laboral en España, hablando.">
+<style>
+:root{--navy:#121a3a;--teal:#5cc9c4;--blue:#2f5ae8;--violet:#6636e0;--grad:linear-gradient(90deg,#5cc9c4,#2f5ae8 55%,#6636e0);--grad2:linear-gradient(90deg,#2f5ae8,#6636e0);--bg:#f1f3fa;--line:#dde1ee;--txt:#121a3a;--muted:#6a7090}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--txt);background:var(--bg)}
+button,textarea{font:inherit}
+#app{display:flex;flex-direction:column;height:100%;max-width:760px;margin:0 auto;background:var(--bg)}
+header{background:#fff;color:var(--navy);border-bottom:3px solid transparent;border-image:var(--grad) 1;display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;margin-right:auto;letter-spacing:.2px}
+.brand .logo{width:34px;height:38px;background:url(logo.png) center/contain no-repeat}
+.brand small{font-weight:500;font-size:11px;color:var(--muted)}.brand small b{color:var(--teal);font-weight:600}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--txt);line-height:1.2;font-size:14px}
+.btn:hover{background:#f3f5fc;border-color:#c9d0e6}
+.btn.primary{background:var(--grad2);border:0;color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.on{background:#e9fbfa;border-color:var(--teal);color:#1d6f6b}
+.btn:disabled{opacity:.5;cursor:default}
+main{flex:1;overflow-y:auto;padding:14px}
+.inicio{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px 22px;text-align:center;margin-top:10px}
+.inicio img{width:64px}
+.inicio h1{font-size:24px;margin:10px 0 6px}
+.inicio p{color:var(--muted);line-height:1.55;margin:8px 0}
+.inicio .grande{font-size:18px;padding:14px 26px;border-radius:12px;margin-top:14px}
+.aviso{font-size:13px;color:var(--muted);background:#f7f8fb;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:16px;text-align:left;line-height:1.5}
+.msg{max-width:88%;padding:11px 14px;border-radius:14px;margin:8px 0;line-height:1.55;font-size:16px;white-space:pre-wrap;word-wrap:break-word}
+.msg.ia{background:#fff;border:1px solid var(--line);border-top-left-radius:4px}
+.msg.yo{background:var(--grad2);color:#fff;margin-left:auto;border-top-right-radius:4px}
+.msg .oir{display:block;margin-top:6px;font-size:13px;color:var(--blue);background:none;border:0;padding:0;cursor:pointer}
+.pensando{color:var(--muted);font-size:14px;margin:8px 2px}
+.error{background:#fff2f2;border:1px solid #f2c4c4;color:#8a1f1f;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}
+.resumen{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.resumen h2{font-size:18px;margin:0 0 8px}
+.resumen h3{font-size:14px;letter-spacing:.3px;margin:14px 0 4px;color:#1d6f6b}
+.resumen p{margin:4px 0;line-height:1.55;white-space:pre-wrap}
+.resumen .acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+footer{background:#fff;border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;align-items:flex-end}
+footer textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;min-height:46px;max-height:140px;outline:none;color:var(--txt)}
+footer textarea:focus{border-color:var(--teal)}
+.mic{width:52px;height:52px;border-radius:50%;border:0;background:var(--grad);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
+.mic.escuchando{animation:latido 1s infinite}
+@keyframes latido{0%,100%{box-shadow:0 0 0 0 rgba(92,201,196,.6)}50%{box-shadow:0 0 0 10px rgba(92,201,196,0)}}
+.enviar{height:52px;border-radius:12px}
+.oculto{display:none!important}
+.pie{font-size:11px;color:var(--muted);text-align:center;padding:6px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><div class="logo"></div><div>CURO Oficio<br><small><b>Descubre</b> lo que importa · CURO Group</small></div></div>
+    <button class="btn on oculto" id="bVoz" title="Leer las respuestas en voz alta">🔊 Voz</button>
+    <button class="btn oculto" id="bResumen">Ver resumen</button>
+    <button class="btn oculto" id="bNuevo">Empezar de nuevo</button>
+  </header>
+
+  <main id="zona">
+    <section class="inicio" id="inicio">
+      <img src="logo.png" alt="CURO">
+      <h1>Tu experiencia vale</h1>
+      <p>Si aprendiste tu oficio trabajando, en España puedes pedir que te lo reconozcan de forma oficial.</p>
+      <p>Te hago unas preguntas para ver si puedes presentarte y para conocer bien tu trabajo. Puedes responder <b>hablando</b> o escribiendo.</p>
+      <button class="btn primary grande" id="bEmpezar">Empezar</button>
+      <div class="aviso">
+        <b>Importante:</b> CURO Oficio te ayuda a <b>preparar</b> el trámite. No es un organismo oficial: la acreditación la da siempre la administración de tu comunidad autónoma.<br><br>
+        <b>Tus datos:</b> en esta versión de prueba tus respuestas no se guardan en CURO; se borran al cerrar la página. Las respuestas las procesa un servicio de inteligencia artificial. No compartas números de documentos ni datos de salud.
+      </div>
+    </section>
+    <div id="chat"></div>
+  </main>
+
+  <footer id="barra" class="oculto">
+    <button class="mic" id="bMic" title="Hablar" aria-label="Hablar">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+    </button>
+    <textarea id="texto" rows="1" placeholder="Toca el micrófono y habla, o escribe aquí"></textarea>
+    <button class="btn primary enviar" id="bEnviar">Enviar</button>
+  </footer>
+  <div class="pie">CURO Oficio · versión de prueba · CURO Group, Madrid</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = { mensajes: [], voz: true, ocupado: false, ultimoResumen: "" };
+
+function guardar(){ try{ sessionStorage.setItem("curoOficio", JSON.stringify(S.mensajes)); }catch(e){} }
+function cargar(){ try{ return JSON.parse(sessionStorage.getItem("curoOficio")||"[]"); }catch(e){ return []; } }
+
+/* ---------- Voz: leer en voz alta ---------- */
+let vozEs = null;
+function elegirVoz(){
+  if(!("speechSynthesis" in window)) return;
+  const v = speechSynthesis.getVoices();
+  vozEs = v.find(x=>/es[-_]ES/i.test(x.lang)) || v.find(x=>/^es/i.test(x.lang)) || null;
+}
+if("speechSynthesis" in window){ elegirVoz(); speechSynthesis.onvoiceschanged = elegirVoz; }
+function hablar(t){
+  if(!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t.replace(/[*#_]/g,""));
+  u.lang = "es-ES"; if(vozEs) u.voice = vozEs; u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Voz: dictado ---------- */
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, escuchando = false, base = "";
+if(Rec){
+  rec = new Rec(); rec.lang = "es-ES"; rec.interimResults = true; rec.continuous = false;
+  rec.onresult = e => {
+    let t = ""; for(let i=0;i<e.results.length;i++) t += e.results[i][0].transcript;
+    $("texto").value = (base ? base+" " : "") + t; ajustar();
+  };
+  rec.onend = () => { escuchando = false; $("bMic").classList.remove("escuchando"); };
+  rec.onerror = e => {
+    escuchando = false; $("bMic").classList.remove("escuchando");
+    if(e.error === "not-allowed") mostrarError("No tengo permiso para usar el micrófono. Revisa los permisos del navegador o escribe tu respuesta.");
+  };
+}
+$("bMic").onclick = () => {
+  if(!rec){ mostrarError("Tu navegador no permite dictar por voz. Prueba con Chrome, o escribe tu respuesta."); return; }
+  if(escuchando){ rec.stop(); return; }
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  base = $("texto").value.trim();
+  try{ rec.start(); escuchando = true; $("bMic").classList.add("escuchando"); }catch(e){}
+};
+
+/* ---------- Pantalla ---------- */
+function ajustar(){ const t=$("texto"); t.style.height="auto"; t.style.height=Math.min(t.scrollHeight,140)+"px"; }
+$("texto").addEventListener("input", ajustar);
+$("texto").addEventListener("keydown", e => { if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); enviar(); } });
+
+function bajar(){ const z=$("zona"); z.scrollTop = z.scrollHeight; }
+function pintarMensaje(m){
+  const d = document.createElement("div");
+  d.className = "msg " + (m.role==="user" ? "yo" : "ia");
+  d.textContent = m.content;
+  if(m.role==="assistant" && "speechSynthesis" in window){
+    const b = document.createElement("button"); b.className="oir"; b.textContent="🔊 Escuchar";
+    b.onclick = () => hablar(m.content); d.appendChild(b);
+  }
+  $("chat").appendChild(d); bajar();
+}
+function mostrarError(t){
+  const d=document.createElement("div"); d.className="error"; d.textContent=t; $("chat").appendChild(d); bajar();
+}
+function pensando(si){
+  let p = $("pensando");
+  if(si && !p){ p=document.createElement("div"); p.id="pensando"; p.className="pensando"; p.textContent="CURO Oficio está pensando…"; $("chat").appendChild(p); bajar(); }
+  if(!si && p) p.remove();
+  S.ocupado = si; $("bEnviar").disabled = si; $("bResumen").disabled = si;
+}
+function modoChat(){
+  $("inicio").classList.add("oculto"); $("barra").classList.remove("oculto");
+  ["bVoz","bResumen","bNuevo"].forEach(id=>$(id).classList.remove("oculto"));
+}
+
+async function pedir(modo){
+  const r = await fetch("/api/chat", { method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ modo, mensajes: S.mensajes }) });
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok || !d.respuesta) throw new Error(d.error || "No pude conectar. Prueba de nuevo.");
+  return d.respuesta;
+}
+
+async function turnoIA(){
+  pensando(true);
+  try{
+    const t = await pedir("chat");
+    const m = { role:"assistant", content:t };
+    S.mensajes.push(m); guardar(); pensando(false); pintarMensaje(m);
+    if(S.voz) hablar(t);
+  }catch(e){ pensando(false); mostrarError(e.message); }
+}
+
+async function enviar(){
+  const t = $("texto").value.trim();
+  if(!t || S.ocupado) return;
+  if(escuchando && rec) rec.stop();
+  $("texto").value=""; ajustar();
+  const m = { role:"user", content:t };
+  S.mensajes.push(m); guardar(); pintarMensaje(m);
+  await turnoIA();
+}
+$("bEnviar").onclick = enviar;
+
+$("bEmpezar").onclick = () => { modoChat(); turnoIA(); };
+
+$("bVoz").onclick = () => {
+  S.voz = !S.voz; $("bVoz").classList.toggle("on", S.voz);
+  $("bVoz").textContent = S.voz ? "🔊 Voz" : "🔈 Voz apagada";
+  if(!S.voz && "speechSynthesis" in window) speechSynthesis.cancel();
+};
+
+$("bNuevo").onclick = () => {
+  if(!confirmarNuevo()) return;
+  S.mensajes=[]; guardar(); $("chat").innerHTML=""; if("speechSynthesis" in window) speechSynthesis.cancel(); turnoIA();
+};
+function confirmarNuevo(){
+  if(S.mensajes.length < 3) return true;
+  const b = $("bNuevo");
+  if(b.dataset.seguro==="1"){ b.dataset.seguro=""; b.textContent="Empezar de nuevo"; return true; }
+  b.dataset.seguro="1"; b.textContent="¿Seguro? Toca otra vez";
+  setTimeout(()=>{ b.dataset.seguro=""; b.textContent="Empezar de nuevo"; }, 4000);
+  return false;
+}
+
+/* ---------- Resumen ---------- */
+const TITULOS = ["REQUISITOS","TU OFICIO","TU EXPERIENCIA CONTADA POR TI","TU FORMACIÓN","PAPELES PARA JUNTAR","LO QUE FALTA PREGUNTAR"];
+$("bResumen").onclick = async () => {
+  if(S.ocupado) return;
+  if(S.mensajes.filter(m=>m.role==="user").length < 2){ mostrarError("Todavía hablamos poco. Responde algunas preguntas más y después pide el resumen."); return; }
+  pensando(true);
+  try{
+    const t = await pedir("resumen"); pensando(false); S.ultimoResumen = t; pintarResumen(t);
+  }catch(e){ pensando(false); mostrarError(e.message); }
+};
+function pintarResumen(t){
+  const box = document.createElement("div"); box.className="resumen";
+  const h = document.createElement("h2"); h.textContent="Tu resumen"; box.appendChild(h);
+  let p = null;
+  t.split("\n").forEach(linea => {
+    const l = linea.replace(/[*#]/g,"").trim(); if(!l) return;
+    const titulo = TITULOS.find(x => l.toUpperCase().replace(/:$/,"") === x);
+    if(titulo){ const h3=document.createElement("h3"); h3.textContent=titulo; box.appendChild(h3); p=null; return; }
+    if(!p){ p=document.createElement("p"); box.appendChild(p); p.textContent=l; } else { p.textContent += "\n"+l; }
+  });
+  const acc = document.createElement("div"); acc.className="acciones";
+  const bd = document.createElement("button"); bd.className="btn primary"; bd.textContent="Descargar resumen";
+  bd.onclick = () => descargar(t);
+  acc.appendChild(bd);
+  if("speechSynthesis" in window){ const bo=document.createElement("button"); bo.className="btn"; bo.textContent="🔊 Escuchar"; bo.onclick=()=>hablar(t); acc.appendChild(bo); }
+  box.appendChild(acc); $("chat").appendChild(box); bajar();
+}
+function descargar(t){
+  const fecha = new Date().toLocaleDateString("es-ES");
+  const blob = new Blob(["CURO Oficio - Resumen ("+fecha+")\n\n"+t.replace(/[*#]/g,"")+"\n"], {type:"text/plain;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "CURO Oficio resumen.txt";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- Al abrir: recuperar la conversación si se recargó la página ---------- */
+const previos = cargar();
+if(previos.length){ S.mensajes = previos; modoChat(); previos.forEach(pintarMensaje); }
+</script>
+</body>
+</html>
