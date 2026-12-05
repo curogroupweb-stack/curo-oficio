@@ -92,9 +92,18 @@ function guardar(){ try{ sessionStorage.setItem("curoOficio", JSON.stringify(S.m
 function cargar(){ try{ return JSON.parse(sessionStorage.getItem("curoOficio")||"[]"); }catch(e){ return []; } }
 
 /* ---------- Voz: leer en voz alta (voces realistas de Google, con respaldo) ---------- */
-const reproductor = new Audio();
-reproductor.preload = "auto";
+/* Sonido con Web Audio: una sola "salida" desbloqueada con el primer toque; evita cortes entre frases en iPhone. */
+let ctxAudio = null, fuenteActual = null;
 const cacheAudio = new Map();
+function contexto(){
+  if(!ctxAudio){
+    const C = window.AudioContext || window.webkitAudioContext;
+    if(!C) return null;
+    ctxAudio = new C();
+    try{ if(navigator.audioSession) navigator.audioSession.type = "playback"; }catch(_e){}
+  }
+  return ctxAudio;
+}
 let vozRealDisponible = true;
 let turnoVoz = 0;
 let vozEs = null;
@@ -106,13 +115,16 @@ function elegirVozNavegador(){
 if("speechSynthesis" in window){ elegirVozNavegador(); speechSynthesis.onvoiceschanged = elegirVozNavegador; }
 function desbloquearAudio(){
   try{
-    reproductor.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
-    const p = reproductor.play(); if(p && p.catch) p.catch(()=>{});
+    const c = contexto(); if(!c) return;
+    if(c.state !== "running") c.resume().catch(()=>{});
+    const b = c.createBuffer(1, 1, 22050), f = c.createBufferSource();
+    f.buffer = b; f.connect(c.destination); f.start(0);
   }catch(e){}
 }
 function callar(){
   turnoVoz++;
-  try{ reproductor.pause(); }catch(e){}
+  try{ if(fuenteActual){ fuenteActual.onended = null; fuenteActual.stop(); } }catch(e){}
+  fuenteActual = null;
   if("speechSynthesis" in window) speechSynthesis.cancel();
 }
 function hablarNavegador(t){
@@ -164,18 +176,22 @@ function enFrases(t){
   if(acc) out.length ? (out[out.length-1].length < 60 ? out[out.length-1] += " " + acc : out.push(acc)) : out.push(acc);
   return out;
 }
-function esperarFin(){
-  return new Promise(ok => {
-    const fin = () => { reproductor.removeEventListener("ended", fin); reproductor.removeEventListener("pause", fin); ok(); };
-    reproductor.addEventListener("ended", fin); reproductor.addEventListener("pause", fin);
-  });
+async function decodificar(datos){
+  const c = contexto(); if(!c) throw new Error("sin_audio");
+  const ab = datos instanceof Blob ? await datos.arrayBuffer() : datos;
+  return await new Promise((ok, mal) => { try{ const p = c.decodeAudioData(ab, ok, mal); if(p && p.then) p.then(ok, mal); }catch(e){ mal(e); } });
 }
-async function tocar(src, mio){
-  if(mio !== turnoVoz) return false;
-  reproductor.src = src;
-  try{ await reproductor.play(); }
-  catch(e){ registrar("oficio-play", e); return false; }  /* el navegador no dejó sonar: no se cambia a la voz robótica */
-  return true;
+/* Toca un audio ya decodificado. Devuelve una promesa que termina cuando deja de sonar (o null si no pudo sonar). */
+function tocar(buffer, mio){
+  if(mio !== turnoVoz) return null;
+  const c = contexto(); if(!c) return null;
+  if(c.state !== "running") c.resume().catch(()=>{});
+  try{
+    const f = c.createBufferSource(); f.buffer = buffer; f.connect(c.destination);
+    const fin = new Promise(ok => { f.onended = () => ok(); });
+    fuenteActual = f; f.start(0);
+    return fin;
+  }catch(e){ registrar("oficio-play", e); return null; }
 }
 async function hablarPiper(texto, mio){
   const s = await sesionPiper(VOCES_PIPER[S.genero]);
@@ -185,18 +201,20 @@ async function hablarPiper(texto, mio){
   const base = "piper|" + S.genero + "|";
   const generar = async parte => {
     const k = base + parte;
-    let src = cacheAudio.get(k);
-    if(!src){ src = URL.createObjectURL(await s.predict(parte)); cacheAudio.set(k, src); }
-    return src;
+    let buf = cacheAudio.get(k);
+    if(!buf){ buf = await decodificar(await s.predict(parte)); cacheAudio.set(k, buf); }
+    return buf;
   };
+  const t0 = performance.now();
   let actual = await generar(partes[0]);
+  if(!S.vozMedida){ S.vozMedida = true; registrar("oficio-voz-ok", { message: VOCES_PIPER[S.genero] + " primera frase en " + ((performance.now()-t0)/1000).toFixed(1) + " s" }); }
   for(let i = 0; i < partes.length; i++){
     if(mio !== turnoVoz) return true;
-    const sonando = await tocar(actual, mio);
-    const fin = sonando ? esperarFin() : Promise.resolve();
+    const fin = tocar(actual, mio);
+    if(!fin) return true;
     const proxima = i + 1 < partes.length ? generar(partes[i+1]) : null;
     await fin;
-    if(!sonando || !proxima) return true;
+    if(!proxima) return true;
     actual = await proxima;
   }
   return true;
@@ -210,18 +228,19 @@ async function hablar(t){
   if(vozRealDisponible){
     const clave = S.genero + "|" + texto;
     try{
-      let src = cacheAudio.get(clave);
-      if(!src){
+      let buf = cacheAudio.get(clave);
+      if(!buf){
         const r = await fetch("api/voz", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ texto, genero: S.genero }) });
         if(r.status === 501 || r.status === 429){ vozRealDisponible = false; throw new Error("sin_voz"); }
         const d = await r.json().catch(()=>({}));
         if(!r.ok || !d.audio) throw new Error("fallo_voz");
-        src = "data:audio/mpeg;base64," + d.audio;
-        cacheAudio.set(clave, src);
+        const bin = atob(d.audio), bytes = new Uint8Array(bin.length);
+        for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        buf = await decodificar(bytes.buffer);
+        cacheAudio.set(clave, buf);
       }
       if(mio !== turnoVoz) return;
-      reproductor.src = src;
-      await reproductor.play();
+      tocar(buf, mio);
       return;
     }catch(e){
       if(mio !== turnoVoz) return;
