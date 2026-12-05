@@ -1,0 +1,24 @@
+{
+  "name": "curo-oficio",
+  "version": "1.0.0",
+  "description": "Prepara la acreditación oficial de la experiencia laboral en España, hablando.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/curogroupweb-stack/curo-oficio.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/curogroupweb-stack/curo-oficio/issues"
+  },
+  "homepage": "https://github.com/curogroupweb-stack/curo-oficio#readme",
+  "dependencies": {
+    "docx": "^9.16.2",
+    "pdfkit": "^0.15.2"
+  }
+}

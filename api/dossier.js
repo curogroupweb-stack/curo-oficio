@@ -1,0 +1,114 @@
+// CURO Oficio · Dossier
+// Paso A: { mensajes }              -> { datos }  (la IA ordena lo que contó la persona)
+// Paso B: { datos, formato }        -> archivo PDF o Word
+// Más adelante este servicio solo responderá a quien haya pagado el plan Dossier o Completo.
+
+const { chat } = require("./_groq.js");
+const { pdf, word, normalizar } = require("./_dossier.js");
+
+const INSTRUCCIONES = `Sos el redactor de dossieres de CURO Oficio (CURO Group).
+Vas a leer una conversación entre el asistente y una persona que quiere acreditar su experiencia laboral en España.
+Con lo que la persona contó, devolvé SOLO un objeto JSON válido, sin texto antes ni después, con esta forma:
+
+{
+ "nombre": "nombre y apellidos si los dijo; si no, cadena vacía",
+ "oficio": "su oficio, dicho de forma profesional y sencilla",
+ "comunidad": "comunidad autónoma donde vive o trabaja, si la dijo",
+ "anios_experiencia": "número de años en el oficio, solo el número (ej. 6)",
+ "horas_experiencia": "horas aproximadas totales, con punto de miles (ej. 8.500); 1 año a jornada completa son unas 1.700 horas",
+ "perfil": "3 a 5 frases en primera persona sobre su trabajo",
+ "requisitos": [ { "requisito": "Edad | Experiencia laboral | Formación | Situación legal | Papeles que prueban el trabajo | Vivir o trabajar en la comunidad", "situacion": "una frase en primera persona", "estado": "cumple | no_cumple | confirmar" } ],
+ "experiencia": [ { "puesto": "", "lugar": "tipo de lugar y ciudad si la dijo (no inventes nombres de empresas)", "desde": "", "hasta": "", "jornada": "", "horas": "horas aproximadas en ese trabajo",
+   "tareas": ["frases en primera persona, concretas, con vocabulario del oficio"], "herramientas": ["..."], "normas": ["normas de seguridad, higiene o calidad que dijo cumplir"] } ],
+ "competencias": [ { "area": "nombre corto del área de trabajo", "descripcion": "1 o 2 frases en primera persona: lo que sabe hacer" } ],
+ "situacion_resuelta": { "situacion": "qué pasó", "como": "cómo lo resolvió, en primera persona" },
+ "formacion": [ { "curso": "", "centro": "", "anio": "", "horas": "" } ],
+ "documentos": [ { "documento": "", "para_que": "para qué sirve, en pocas palabras", "tiene": true } ],
+ "pendientes": ["datos importantes que faltan o hay que confirmar"]
+}
+
+Reglas que nunca se rompen:
+- Usá SOLO lo que la persona dijo. No inventes fechas, empresas, cursos, horas ni tareas. Si algo no se habló, dejalo vacío ("" o []) y agregalo a "pendientes".
+- Podés mejorar la redacción (más clara y profesional), pero sin cambiar el sentido ni agregar hechos.
+- No pongas códigos ni nombres oficiales de cualificaciones del catálogo.
+- Nunca incluyas DNI, NIE, número de la Seguridad Social, datos de salud ni detalles de su situación migratoria. Para situación legal solo "tengo autorización / nacionalidad, sí o no".
+- "tiene" es true solo si la persona dijo que ya tiene ese papel.
+- Requisitos: estado "cumple" solo si está claro; si hay dudas, "confirmar".
+- Español de España neutro, tratando de "yo" en las frases de la persona.`;
+
+function limpiar(mensajes) {
+  if (!Array.isArray(mensajes)) return [];
+  return mensajes
+    .filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    .slice(-60)
+    .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
+}
+
+function sacarJSON(texto) {
+  try { return JSON.parse(texto); } catch {}
+  const a = texto.indexOf("{"), b = texto.lastIndexOf("}");
+  if (a >= 0 && b > a) { try { return JSON.parse(texto.slice(a, b + 1)); } catch {} }
+  return null;
+}
+
+module.exports = async (req, res) => {
+  if (req.method !== "POST") { res.status(405).json({ error: "Método no permitido" }); return; }
+  let cuerpo = req.body;
+  if (typeof cuerpo === "string") { try { cuerpo = JSON.parse(cuerpo); } catch { cuerpo = {}; } }
+  cuerpo = cuerpo || {};
+
+  // Paso B: armar el archivo
+  if (cuerpo.datos) {
+    try {
+      const formato = cuerpo.formato === "docx" ? "docx" : "pdf";
+      const archivo = formato === "pdf" ? await pdf(cuerpo.datos) : await word(cuerpo.datos);
+      const n = normalizar(cuerpo.datos).nombre;
+      const nombre = ("CURO Oficio dossier" + (n ? " " + n : "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").trim() + "." + formato;
+      res.setHeader("Content-Type", formato === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+      res.setHeader("Content-Disposition", `attachment; filename="${nombre}"`);
+      res.status(200).send(archivo);
+    } catch (e) {
+      console.error("Fallo al armar el dossier:", e && e.stack || e);
+      res.status(500).json({ error: "No pude armar el archivo. Prueba de nuevo." });
+    }
+    return;
+  }
+
+  // Paso A: ordenar la conversación
+  const clave = process.env.GROQ_API_KEY;
+  if (!clave) { res.status(500).json({ error: "Falta configurar GROQ_API_KEY en Vercel." }); return; }
+  const historial = limpiar(cuerpo.mensajes);
+  if (historial.filter(m => m.role === "user").length < 3) {
+    res.status(400).json({ error: "Todavía hablamos poco. Responde algunas preguntas más y después arma el dossier." });
+    return;
+  }
+  const conversacion = historial.map(m => (m.role === "user" ? "PERSONA: " : "ASISTENTE: ") + m.content).join("\n\n");
+  const mensajes = [
+    { role: "system", content: INSTRUCCIONES },
+    { role: "user", content: "CONVERSACIÓN:\n\n" + conversacion + "\n\nDevolvé ahora el JSON." }
+  ];
+  try {
+    let datos = null;
+    for (let intento = 0; intento < 2 && !datos; intento++) {
+      const texto = await chat(clave, mensajes, { temperature: 0.2, max_tokens: 3500, json: intento === 0 });
+      datos = sacarJSON(texto || "");
+    }
+    if (!datos) { res.status(502).json({ error: "La IA no pudo ordenar los datos. Prueba de nuevo." }); return; }
+    res.status(200).json({ datos: normalizarParaCliente(datos) });
+  } catch (e) {
+    console.error("Fallo al pedir el dossier a Groq:", e.message);
+    res.status(502).json({ error: "La IA no respondió. Prueba de nuevo en un momento." });
+  }
+};
+
+// Devuelve los datos con los mismos nombres de campos que espera el armado del archivo.
+function normalizarParaCliente(d) {
+  const n = normalizar(d);
+  return {
+    nombre: n.nombre, oficio: n.oficio, comunidad: n.comunidad, anios_experiencia: n.anios, horas_experiencia: n.horas, perfil: n.perfil,
+    requisitos: n.requisitos, experiencia: n.experiencia, competencias: n.competencias,
+    situacion_resuelta: n.situacion, formacion: n.formacion,
+    documentos: n.documentos.map(x => ({ documento: x.documento, para_que: x.para, tiene: x.tiene })),
+    pendientes: n.pendientes
+  };
+}

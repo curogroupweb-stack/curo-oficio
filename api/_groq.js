@@ -44,9 +44,10 @@ async function candidatos(clave, preferidos, tipo) {
   return lista;
 }
 
-async function chat(clave, mensajes, { temperature = 0.5, max_tokens = 400 } = {}) {
+async function chat(clave, mensajes, { temperature = 0.5, max_tokens = 400, json = false } = {}) {
   const probar = async modelo => {
     const cuerpo = { model: modelo, messages: mensajes, temperature, max_tokens };
+    if (json) cuerpo.response_format = { type: "json_object" };
     if (/gpt-oss/i.test(modelo)) { cuerpo.reasoning_effort = "low"; cuerpo.max_tokens = max_tokens + 600; }
     const r = await fetch(`${BASE}/chat/completions`, {
       method: "POST",

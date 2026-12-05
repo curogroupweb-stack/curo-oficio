@@ -1,3 +1,6 @@
 {
-  "cleanUrls": true
+  "cleanUrls": true,
+  "functions": {
+    "api/dossier.js": { "maxDuration": 60, "includeFiles": "api/_fuentes/**" }
+  }
 }
