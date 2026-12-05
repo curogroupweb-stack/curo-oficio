@@ -11,6 +11,7 @@ const C = {
 };
 const RUTA = path.join(__dirname, "_fuentes");
 const LOGO = () => fs.readFileSync(path.join(RUTA, "logo.png"));
+const biblioteca = require("./_biblioteca.js");
 
 /* ---------- Datos: limpieza y valores por defecto ---------- */
 const txt = v => (v == null ? "" : String(v)).replace(/\s+/g, " ").trim();
@@ -43,9 +44,43 @@ function normalizar(d) {
       { situacion: txt(d.situacion_resuelta.situacion), como: txt(d.situacion_resuelta.como) } : null,
     formacion: lista(d.formacion).map(f => ({ curso: txt(f.curso), centro: txt(f.centro), anio: txt(f.anio), horas: txt(f.horas) })).filter(f => f.curso),
     documentos: lista(d.documentos).map(x => ({ documento: txt(x.documento), para: txt(x.para_que), tiene: x.tiene === true })).filter(x => x.documento),
-    pendientes: listaTxt(d.pendientes)
+    pendientes: listaTxt(d.pendientes),
+    ...referencia(d)
   };
 }
+
+// Relación con el catálogo oficial (solo si el oficio está en la biblioteca).
+function referencia(d) {
+  const oficio = biblioteca.porId(txt(d.oficio_id));
+  if (!oficio) return { oficioId: "", cualificaciones: [], estandar: [] };
+  const validas = oficio.cualificaciones.map(c => c.codigo);
+  let cual = listaTxt(d.cualificaciones).map(c => c.toUpperCase()).filter(c => validas.includes(c));
+  if (!cual.length) cual = [validas[0]];
+  const ids = new Set();
+  biblioteca.unidadesDe(oficio, cual).forEach(u => biblioteca.UNIDADES[u].rp.forEach(r => ids.add(u + "." + r[0])));
+  const estandar = lista(d.estandar).map(e => ({ id: txt(e.id).toUpperCase().replace(/\s+/g, ""), lo_que_hago: txt(e.lo_que_hago) }))
+    .filter(e => ids.has(e.id) && e.lo_que_hago);
+  return { oficioId: oficio.id, cualificaciones: cual, estandar };
+}
+
+// Bloques listos para dibujar: una entrada por unidad con sus actividades.
+function bloquesEstandar(d) {
+  const oficio = biblioteca.porId(d.oficioId);
+  if (!oficio) return null;
+  const cuals = oficio.cualificaciones.filter(c => d.cualificaciones.includes(c.codigo));
+  const hechos = Object.fromEntries(d.estandar.map(e => [e.id, e.lo_que_hago]));
+  const unidades = biblioteca.unidadesDe(oficio, d.cualificaciones).map(u => ({
+    codigo: u, nombre: biblioteca.UNIDADES[u].nombre,
+    actividades: biblioteca.UNIDADES[u].rp.map(r => ({ rp: r[0], oficial: r[1], hago: hechos[u + "." + r[0]] || "" }))
+  }));
+  const contadas = unidades.reduce((s, u) => s + u.actividades.filter(a => a.hago).length, 0);
+  const total = unidades.reduce((s, u) => s + u.actividades.length, 0);
+  return { cuals, unidades, contadas, total };
+}
+const textoReferencia = b => "Mi experiencia se relaciona con " + (b.cuals.length > 1 ? "las cualificaciones profesionales " : "la cualificación profesional ") +
+  b.cuals.map(c => `${c.codigo} «${c.nombre}» (nivel ${c.nivel}, ${c.norma})`).join(" y ") +
+  ", del Catálogo Nacional de Estándares de Competencias Profesionales (INCUAL). La correspondencia definitiva la confirma la persona asesora del procedimiento.";
+const LEYENDA = "Marca tu nivel en cada actividad antes de presentar el dossier, como en el cuestionario oficial de autoevaluación:";
 
 const ETIQUETA = { cumple: "Cumple", no_cumple: "No cumple todavía", confirmar: "Falta confirmar" };
 const COLOR_EST = { cumple: C.tealOscuro, no_cumple: C.rojo, confirmar: C.violet };
@@ -63,11 +98,13 @@ function secciones(d) {
     ["Comunidad autónoma", d.comunidad || "A completar"],
     ["Experiencia en el oficio", [d.anios && d.anios + " años", d.horas && "unas " + d.horas + " horas"].filter(Boolean).join(" · ") || "A completar"]
   ];
+  if (d.cualificaciones.length) generales.push(["Cualificación de referencia", d.cualificaciones.join(" · ") + " (nivel 2)"]);
   s.push({ id: "generales", titulo: "Datos generales", generales });
   if (d.requisitos.length) s.push({ id: "requisitos", titulo: "Comprobación de requisitos" });
   if (d.perfil) s.push({ id: "perfil", titulo: "Mi perfil profesional" });
   if (d.experiencia.length) s.push({ id: "experiencia", titulo: "Historial profesional" });
-  if (d.competencias.length) s.push({ id: "competencias", titulo: "Lo que sé hacer en mi oficio" });
+  if (d.oficioId) s.push({ id: "estandar", titulo: "Mi experiencia y el estándar oficial" });
+  else if (d.competencias.length) s.push({ id: "competencias", titulo: "Lo que sé hacer en mi oficio" });
   if (d.situacion) s.push({ id: "situacion", titulo: "Una situación que resolví" });
   s.push({ id: "formacion", titulo: "Formación" });
   if (d.documentos.length) s.push({ id: "documentos", titulo: "Documentos para presentar" });
@@ -105,6 +142,7 @@ function pdf(datos) {
   y += 30;
   doc.font("S").fontSize(20).fillColor(C.navy).text(d.nombre || "Nombre y apellidos", M, y, { width: ANCHO });
   doc.font("R").fontSize(14).fillColor(C.muted).text(d.oficio, M, doc.y + 4, { width: ANCHO });
+  if (d.cualificaciones.length) doc.font("S").fontSize(10.5).fillColor(C.tealOscuro).text("Cualificación de referencia: " + d.cualificaciones.join(" · "), M, doc.y + 8, { width: ANCHO });
 
   // Ficha inferior
   const filas = [["Comunidad autónoma", d.comunidad || "A completar"],
@@ -153,6 +191,7 @@ function pdf(datos) {
     const anchos = prop.map(p => p * ANCHO), pad = 7;
     const fila = (celdas, cab) => {
       const altos = celdas.map((c, i) => {
+        if (c && c.cajas) return 12;
         const t = typeof c === "object" ? c.t : c;
         doc.font(cab ? "S" : (c && c.f) || "R").fontSize(cab ? 8.5 : 9.8);
         return doc.heightOfString(t || " ", { width: anchos[i] - 2 * pad, lineGap: 2 });
@@ -162,6 +201,16 @@ function pdf(datos) {
       const yy = doc.y; let x = M;
       if (cab) doc.rect(M, yy, ANCHO, h).fill(C.fondo);
       celdas.forEach((c, i) => {
+        if (c && c.cajas) {
+          // Cuatro casillas para que la persona marque su nivel (1 a 4)
+          doc.font("R").fontSize(8.5).fillColor(C.muted);
+          for (let k = 0; k < 4; k++) {
+            const cx = x + pad + k * 23;
+            doc.roundedRect(cx, yy + pad + 1, 10, 10, 2).lineWidth(0.9).stroke(C.muted);
+            doc.fillColor(C.muted).text(String(k + 1), cx + 11.5, yy + pad + 1.5, { lineBreak: false });
+          }
+          x += anchos[i]; return;
+        }
         const t = typeof c === "object" ? c.t : c;
         doc.font(cab ? "S" : (c && c.f) || "R").fontSize(cab ? 8.5 : 9.8).fillColor(cab ? C.muted : (c && c.color) || C.navy)
           .text(t || "", x + pad, yy + pad, { width: anchos[i] - 2 * pad, lineGap: 2, characterSpacing: cab ? 0.4 : 0 });
@@ -175,7 +224,7 @@ function pdf(datos) {
   };
 
   for (const s of secciones(d)) {
-    if (s.id === "declaracion") espacio(190); // título, texto y líneas de firma siempre juntos
+    if (s.id === "declaracion" || s.id === "situacion") espacio(190); // título y contenido siempre juntos
     titulo(s.titulo);
     if (s.id === "generales") tabla(["DATO", "INFORMACIÓN"], s.generales.map(g => [{ t: g[0], color: C.muted }, { t: g[1], f: "S" }]), [0.36, 0.64]);
     if (s.id === "requisitos") {
@@ -195,6 +244,28 @@ function pdf(datos) {
       if (x.herramientas.length) { subt("Herramientas, productos y equipos"); parrafo(x.herramientas.join(" · "), { x: M + 14, w: ANCHO - 14 }); }
       if (x.normas.length) { subt("Normas de seguridad, higiene y calidad que aplico"); x.normas.forEach(t => vinieta(t)); }
     });
+    if (s.id === "estandar") {
+      const b = bloquesEstandar(d);
+      parrafo(textoReferencia(b), { s: 10, c: "#3a4060" });
+      doc.moveDown(0.3);
+      parrafo(`Hablamos de ${b.contadas} de las ${b.total} actividades del estándar. Las que dicen «Todavía no lo contaste» conviene completarlas con tu asesor/a o en una nueva charla con CURO Oficio.`, { s: 9.5, c: C.muted });
+      b.unidades.forEach(u => {
+        espacio(120); doc.moveDown(0.6);
+        const yy = doc.y;
+        doc.roundedRect(M, yy, ANCHO, 0.1, 0).fill(C.line);
+        doc.font("B").fontSize(9.5).fillColor(C.tealOscuro).text(u.codigo, M, yy + 6, { lineBreak: false });
+        doc.font("S").fontSize(10.5).fillColor(C.navy).text(u.nombre, M + 64, yy + 5, { width: ANCHO - 64 });
+        doc.y += 6; doc.x = M;
+        tabla(["ACTIVIDAD DEL ESTÁNDAR", "LO QUE HAGO", "MI NIVEL"], u.actividades.map(a => [
+          { t: a.rp + ". " + a.oficial, c: "#3a4060" },
+          a.hago ? { t: a.hago } : { t: "Todavía no lo contaste", color: C.muted },
+          { cajas: true }
+        ]), [0.39, 0.39, 0.22]);
+      });
+      espacio(80);
+      parrafo(LEYENDA, { s: 9.5, f: "S" });
+      biblioteca.INDICADORES.forEach(t => parrafo(t, { s: 9.5, c: "#3a4060", x: M + 12, w: ANCHO - 12 }));
+    }
     if (s.id === "competencias") d.competencias.forEach(c => {
       doc.font("S").fontSize(10.5);
       espacio(40);
@@ -294,7 +365,8 @@ async function word(datos) {
     p(t("Dossier de competencias profesionales", { s: 32, b: true }), { after: 200, line: 250 }),
     new D.Paragraph({ children: [t(" ")], border: { bottom: { style: D.BorderStyle.SINGLE, size: 24, color: hex(C.blue), space: 1 } }, indent: { right: 7000 }, spacing: { after: 400 } }),
     p(t(d.nombre || "Nombre y apellidos", { s: 20, b: true }), { after: 80 }),
-    p(t(d.oficio, { s: 14, c: C.muted }), { after: 1800 }),
+    p(t(d.oficio, { s: 14, c: C.muted }), { after: d.cualificaciones.length ? 120 : 1800 }),
+    ...(d.cualificaciones.length ? [p(t("Cualificación de referencia: " + d.cualificaciones.join(" · "), { s: 10.5, b: true, c: C.tealOscuro }), { after: 1600 })] : []),
     tabla([{ t: "FICHA" }, { t: "" }], [
       [{ t: "Comunidad autónoma", c: C.muted }, { t: d.comunidad || "A completar", b: true }],
       [{ t: "Experiencia en el oficio", c: C.muted }, { t: [d.anios && d.anios + " años", d.horas && "unas " + d.horas + " horas"].filter(Boolean).join(" · ") || "A completar", b: true }],
@@ -333,6 +405,21 @@ async function word(datos) {
       if (x.herramientas.length) { subt("Herramientas, productos y equipos"); cuerpo.push(p(t(x.herramientas.join(" · ")))); }
       if (x.normas.length) { subt("Normas de seguridad, higiene y calidad que aplico"); x.normas.forEach(v => cuerpo.push(vin(v))); }
     });
+    if (s.id === "estandar") {
+      const b = bloquesEstandar(d);
+      cuerpo.push(p(t(textoReferencia(b), { s: 10, c: "#3a4060" })));
+      cuerpo.push(p(t(`Hablamos de ${b.contadas} de las ${b.total} actividades del estándar. Las que dicen «Todavía no lo contaste» conviene completarlas con tu asesor/a o en una nueva charla con CURO Oficio.`, { s: 9.5, c: C.muted })));
+      b.unidades.forEach(u => {
+        cuerpo.push(p([t(u.codigo + "   ", { s: 9.5, b: true, c: C.tealOscuro }), t(u.nombre, { s: 10.5, b: true })], { before: 240, after: 100, keepNext: true }));
+        cuerpo.push(tabla(["ACTIVIDAD DEL ESTÁNDAR", "LO QUE HAGO", "MI NIVEL"], u.actividades.map(a => [
+          { t: a.rp + ". " + a.oficial, c: "#3a4060" },
+          a.hago ? { t: a.hago } : { t: "Todavía no lo contaste", c: C.muted },
+          { t: "☐ 1  ☐ 2  ☐ 3  ☐ 4", c: C.muted }
+        ]), [0.4, 0.4, 0.2]));
+      });
+      cuerpo.push(p(t(LEYENDA, { s: 9.5, b: true }), { before: 240 }));
+      biblioteca.INDICADORES.forEach(x => cuerpo.push(p(t(x, { s: 9.5, c: "#3a4060" }), { after: 40, indent: 240 })));
+    }
     if (s.id === "competencias") d.competencias.forEach(c => {
       cuerpo.push(p(t(c.area, { b: true }), { after: 40, keepNext: true }));
       cuerpo.push(p(t(c.descripcion, { c: "#3a4060" }), { after: 180 }));

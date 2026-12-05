@@ -5,6 +5,16 @@
 
 const { chat } = require("./_groq.js");
 const { pdf, word, normalizar } = require("./_dossier.js");
+const biblioteca = require("./_biblioteca.js");
+
+const EXTRA_OFICIO = (oficio) => `
+
+ESTE OFICIO ESTÁ EN NUESTRA BIBLIOTECA (catálogo oficial del INCUAL). Agregá al JSON estos dos campos:
+ "cualificaciones": códigos que corresponden según dónde trabajó: ${oficio.cualificaciones.map(c => `"${c.codigo}" (${c.ambito})`).join(" o ")}. Puede ser uno o los dos.
+ "estandar": [ { "id": "código de la actividad, por ejemplo UC2261_2.RP2", "lo_que_hago": "1 o 2 frases en primera persona con lo que la persona contó que hace en esa actividad" } ]
+Incluí en "estandar" SOLO las actividades de las que la persona habló de verdad. No completes las demás.
+Actividades oficiales (id = texto oficial (en palabras simples)):
+${biblioteca.guiaDossier(oficio)}`;
 
 const INSTRUCCIONES = `Sos el redactor de dossieres de CURO Oficio (CURO Group).
 Vas a leer una conversación entre el asistente y una persona que quiere acreditar su experiencia laboral en España.
@@ -82,9 +92,10 @@ module.exports = async (req, res) => {
     res.status(400).json({ error: "Todavía hablamos poco. Responde algunas preguntas más y después arma el dossier." });
     return;
   }
+  const oficio = biblioteca.detectar(historial);
   const conversacion = historial.map(m => (m.role === "user" ? "PERSONA: " : "ASISTENTE: ") + m.content).join("\n\n");
   const mensajes = [
-    { role: "system", content: INSTRUCCIONES },
+    { role: "system", content: INSTRUCCIONES + (oficio ? EXTRA_OFICIO(oficio) : "") },
     { role: "user", content: "CONVERSACIÓN:\n\n" + conversacion + "\n\nDevolvé ahora el JSON." }
   ];
   try {
@@ -94,6 +105,7 @@ module.exports = async (req, res) => {
       datos = sacarJSON(texto || "");
     }
     if (!datos) { res.status(502).json({ error: "La IA no pudo ordenar los datos. Prueba de nuevo." }); return; }
+    if (oficio) datos.oficio_id = oficio.id;
     res.status(200).json({ datos: normalizarParaCliente(datos) });
   } catch (e) {
     console.error("Fallo al pedir el dossier a Groq:", e.message);
@@ -109,6 +121,7 @@ function normalizarParaCliente(d) {
     requisitos: n.requisitos, experiencia: n.experiencia, competencias: n.competencias,
     situacion_resuelta: n.situacion, formacion: n.formacion,
     documentos: n.documentos.map(x => ({ documento: x.documento, para_que: x.para, tiene: x.tiene })),
-    pendientes: n.pendientes
+    pendientes: n.pendientes,
+    oficio_id: n.oficioId, cualificaciones: n.cualificaciones, estandar: n.estandar
   };
 }

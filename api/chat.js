@@ -3,6 +3,7 @@
 // Necesita la variable de entorno GROQ_API_KEY en Vercel.
 
 const { chat } = require("./_groq.js");
+const biblioteca = require("./_biblioteca.js");
 
 const REGLAS = `Sos el asistente de CURO Oficio, un servicio de CURO Group (Madrid).
 Ayudás a personas que aprendieron su oficio trabajando a preparar su solicitud de acreditación de competencias profesionales en España.
@@ -106,7 +107,11 @@ module.exports = async (req, res) => {
   const modo = cuerpo && cuerpo.modo === "resumen" ? "resumen" : "chat";
   const historial = limpiar(cuerpo && cuerpo.mensajes);
 
-  const mensajes = [{ role: "system", content: REGLAS }, ...historial];
+  const mensajes = [{ role: "system", content: REGLAS }];
+  // Si reconocemos el oficio, sumamos la guía oficial (biblioteca de oficios) para la entrevista.
+  const oficio = biblioteca.detectar(historial);
+  if (oficio) mensajes.push({ role: "system", content: biblioteca.guiaEntrevista(oficio) });
+  mensajes.push(...historial);
   if (modo === "resumen") {
     mensajes.push({ role: "user", content: RESUMEN });
   } else if (historial.length === 0) {
