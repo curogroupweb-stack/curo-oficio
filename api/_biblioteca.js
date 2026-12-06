@@ -9,6 +9,10 @@
 //  - INCUAL, cualificación SSC089_2 (versión RD 151/2022):
 //    https://incual.educacion.gob.es/documents/20195/94271/SSC089_2_RV+-+Q_Documento+publicado.pdf/d551a3a5-1f87-47ad-b088-dd8fb8bc8fee
 //  - BOE, Real Decreto 151/2022, de 22 de febrero (BOE-A-2022-4205), anexo de SSC089_2 (UC2262_2).
+//  - INCUAL, cualificación SSC413_1 Empleo doméstico (Orden PRA/260/2017):
+//    https://incual.educacion.gob.es/documents/20195/94271/SSC413_1_RV+-+Q_Documento+publicado/e3f6fd79-12c6-4fb5-b078-10ec7f15b84a
+//  - INCUAL, cualificación SSC319_1 Limpieza de superficies y mobiliario en edificios y locales (Orden PRE/2053/2015):
+//    https://incual.educacion.gob.es/documents/20195/94271/SSC319_1_RV+-+Q_Documento+publicado/fe1837d8-3fb7-4c86-93b4-83070351067b
 //  - Indicadores de autoevaluación de los cuestionarios del INCUAL (1 a 4).
 // Para sumar un oficio nuevo: agregar sus unidades en UNIDADES y un bloque en OFICIOS.
 
@@ -77,6 +81,76 @@ const UNIDADES = {
       ["RP4", "Desempeñar las tareas de mantenimiento y acondicionamiento de la unidad de convivencia", "Limpiar y ordenar la casa y cuidar la ropa", "¿Qué tareas de limpieza y de ropa haces en la casa?"],
       ["RP5", "Mantener la unidad convivencial en condiciones de uso, sanitarias, seguridad y confort, garantizando la accesibilidad", "Que la casa sea segura y cómoda (por ejemplo, evitar caídas)", "¿Hiciste algo para que la casa sea más segura, por ejemplo para evitar caídas?"]
     ]
+  },
+  // ---------- Limpieza en domicilios (SSC413_1 Empleo doméstico) ----------
+  UC1330_1: {
+    nombre: "Realizar la limpieza de domicilios particulares, en domicilio particular",
+    rp: [
+      ["RP1", "Limpiar el mobiliario y los objetos ubicados en el interior de domicilios particulares, empleando los útiles y productos", "Limpiar muebles y objetos de la casa", "¿Cómo limpias los muebles y los objetos delicados? ¿Qué productos usas?"],
+      ["RP2", "Limpiar las paredes, puertas, suelos, rodapiés y alfombras, entre otros, seleccionando los útiles", "Limpiar suelos, paredes, puertas y alfombras", "¿Cómo limpias los suelos? ¿Cambias de producto según si es madera, baldosa o alfombra?"],
+      ["RP3", "Limpiar los cristales de las ventanas y elementos del entorno circundante", "Limpiar ventanas y cristales", "¿Cómo limpias las ventanas para que no queden marcas?"],
+      ["RP4", "Limpiar el cuarto de baño y los sanitarios del domicilio particular utilizando útiles y productos de higienización", "Limpiar y desinfectar el baño", "Cuéntame cómo limpias un baño, paso a paso."],
+      ["RP5", "Limpiar la cocina del domicilio particular, utilizando útiles y productos de higienización para la desinfección", "Limpiar y desinfectar la cocina", "¿Cómo limpias la cocina, el horno o la nevera?"]
+    ]
+  },
+  UC1331_1: {
+    nombre: "Realizar el proceso de elaboración de alimentos en sus fases de compra, organización, manipulación, cocinado y conservación, en domicilio particular",
+    rp: [
+      ["RP1", "Comprar alimentos y productos para surtir y reponer la despensa, de acuerdo con las indicaciones", "Hacer la compra", "¿Haces la compra? ¿Cómo sabes qué hace falta?"],
+      ["RP2", "Almacenar los productos adquiridos en los espacios habilitados según indicaciones, para preservar la conservación", "Guardar los alimentos para que se conserven bien", "¿Cómo guardas lo que compras? ¿Qué va a la nevera y qué al congelador?"],
+      ["RP3", "Cocinar los alimentos para su consumo posterior, en función de la planificación indicada, respetando los tiempos", "Cocinar", "¿Qué platos cocinas? ¿Alguien de la casa tiene una dieta especial?"],
+      ["RP4", "Limpiar la vajilla, utensilios, electrodomésticos y superficies utilizadas tras el proceso de elaboración y consumo", "Lavar la vajilla y dejar la cocina limpia después de cocinar", "Después de cocinar y comer, ¿cómo dejas la cocina?"]
+    ]
+  },
+  UC1332_1: {
+    nombre: "Efectuar el proceso de lavado, planchado y cosido básico manual de prendas de vestir y ropa de hogar, y la preparación de camas, en domicilio particular",
+    rp: [
+      ["RP1", "Efectuar el proceso de lavado y secado de la ropa de hogar (sábanas, toallas, cortinas, entre otras)", "Lavar y secar la ropa", "¿Cómo separas la ropa antes de lavarla? ¿Te fijas en las etiquetas?"],
+      ["RP2", "Planchar la ropa para garantizar su higiene, conservación y estética efectuando su posterior distribución", "Planchar y guardar la ropa", "¿Planchas? ¿Cómo cuidas las prendas delicadas?"],
+      ["RP3", "Realizar el cosido básico manual de la ropa, utilizando los útiles y técnicas acordes al tejido", "Coser a mano: botones, dobladillos, arreglos pequeños", "¿Coses botones o haces pequeños arreglos?"],
+      ["RP4", "Preparar las camas para permitir su utilización, contribuyendo al descanso, limpieza y orden", "Hacer las camas y cambiar las sábanas", "¿Cada cuánto cambias las sábanas y cómo haces las camas?"]
+    ]
+  },
+  // ---------- Limpieza de edificios y locales (SSC319_1) ----------
+  UC0972_1: {
+    nombre: "Realizar la limpieza de suelos, paredes y techos en edificios y locales",
+    rp: [
+      ["RP1", "Seleccionar las tareas de limpieza en función de los tipos de intervención", "Organizar qué limpiar según el lugar (oficina, hospital, comercio…)", "¿Cómo organizas la limpieza de un lugar? ¿Cambia según si es oficina, hospital o comercio?"],
+      ["RP2", "Seleccionar útiles, procedimientos y productos para la limpieza e higienización", "Elegir los útiles y productos adecuados", "¿Cómo eliges el producto y los útiles para cada superficie? ¿Usas colores distintos de bayetas?"],
+      ["RP3", "Identificar la ubicación previa de los enseres, así como de puertas, ventanas o aberturas disponibles", "Revisar el lugar antes de empezar y dejar todo como estaba", "Antes de empezar, ¿qué miras del lugar? ¿Mueves cosas y después las dejas en su sitio?"],
+      ["RP4", "Ejecutar la limpieza de suelos, paredes y techos verificando la retirada de suciedad y residuos", "Limpiar suelos, paredes y techos", "Cuéntame cómo fregas un pasillo grande o limpias paredes y techos."],
+      ["RP5", "Ejecutar la revisión visual y almacenamiento de los útiles electromecánicos de fácil manejo", "Revisar y guardar los aparatos sencillos (aspiradora y similares)", "Al terminar, ¿cómo revisas y guardas la aspiradora u otros aparatos?"]
+    ]
+  },
+  UC0996_1: {
+    nombre: "Llevar a cabo la limpieza del mobiliario ubicado en el interior de los espacios a intervenir",
+    rp: [
+      ["RP1", "Seleccionar el tratamiento a aplicar en función del tipo y de las propiedades del mobiliario", "Limpiar cada mueble según su material", "¿Limpias igual una mesa de madera que una de metal o una pantalla? ¿Qué cambias?"],
+      ["RP2", "Eliminar los residuos situados en las papeleras comprobando su total vaciado", "Vaciar papeleras y separar residuos", "¿Cómo vacías las papeleras? ¿Separas el reciclaje?"],
+      ["RP3", "Realizar la higienización de los aseos aplicando técnicas y productos de limpieza", "Limpiar y desinfectar aseos", "Cuéntame cómo limpias un aseo de uso público, paso a paso."],
+      ["RP4", "Ejecutar la revisión visual y almacenaje de los útiles, herramientas y productos de limpieza", "Revisar y guardar útiles y productos", "¿Dónde y cómo guardas los productos de limpieza al terminar?"]
+    ]
+  },
+  UC1087_1: {
+    nombre: "Realizar la limpieza de cristales en edificios y locales",
+    rp: [
+      ["RP1", "Preparar la superficie acristalada y el espacio para realizar la limpieza de los cristales", "Preparar la zona antes de limpiar cristales", "Antes de limpiar cristales grandes o escaparates, ¿qué preparas?"],
+      ["RP2", "Seleccionar el procedimiento de limpieza de cristales empleando útiles y productos", "Elegir cómo limpiar cada cristal", "¿Qué útiles usas para los cristales: mojador, rasqueta, pértiga…?"],
+      ["RP3", "Emplear los útiles, máquinas, accesorios y productos de limpieza conforme a las especificaciones", "Usar bien útiles, máquinas y productos para cristales", "¿Limpiaste cristales en altura? ¿Con qué medidas de seguridad?"]
+    ]
+  },
+  UC1088_1: {
+    nombre: "Realizar la limpieza y tratamiento de superficies en edificios y locales utilizando maquinaria",
+    rp: [
+      ["RP1", "Limpiar las superficies, determinando procedimientos, máquinas, accesorios, útiles y productos", "Limpiar con máquinas eligiendo el método adecuado", "¿Usas máquinas de limpieza? ¿Cuáles?"],
+      ["RP2", "Utilizar la máquina barredora garantizando la retirada de residuos del suelo", "Usar la barredora", "¿Manejaste una máquina barredora?"],
+      ["RP3", "Utilizar la máquina fregadora según el tipo de suelo, conforme a las especificaciones", "Usar la fregadora", "¿Manejaste una fregadora? ¿Cómo la preparas y la limpias después?"],
+      ["RP4", "Ejecutar el decapado para eliminar los restos de cera y/o la suciedad excesiva del suelo", "Decapar suelos (quitar cera vieja)", "¿Alguna vez quitaste la cera vieja de un suelo (decapado)?"],
+      ["RP5", "Aplicar al suelo una cera para su protección y abrillantado, atendiendo a las recomendaciones", "Encerar suelos", "¿Enceraste suelos? ¿Cómo lo haces?"],
+      ["RP6", "Ejecutar el abrillantado y cristalizado del suelo utilizando la máquina correspondiente", "Abrillantar o cristalizar suelos con máquina", "¿Abrillantaste o cristalizaste suelos de mármol o terrazo?"],
+      ["RP7", "Ejecutar la limpieza de superficies (textiles, entre otras) y mobiliarios", "Limpiar moquetas, tapizados y otras superficies textiles", "¿Limpiaste moquetas o sillas tapizadas con máquina?"],
+      ["RP8", "Ejecutar la revisión visual y almacenaje de los útiles, herramientas y productos de limpieza", "Revisar y guardar las máquinas y productos", "Al terminar, ¿cómo limpias y guardas las máquinas?"]
+    ]
   }
 };
 
@@ -98,7 +172,26 @@ const OFICIOS = [
         nombre: "Atención sociosanitaria a personas en situación de dependencia y/o con discapacidad en el domicilio",
         ambito: "casas particulares y ayuda a domicilio",
         unidades: ["UC2259_2", "UC2260_2", "UC2261_2", "UC0272_2", "UC2262_2"] }
-    ]
+    ],
+    nota: "Si la persona trabajó en casas particulares, incluí las de UC2262_2; si trabajó en residencias o centros, incluí las de UC1018_2."
+  },
+  {
+    id: "limpieza",
+    nombre: "Limpieza y empleo doméstico",
+    familia: "Servicios Socioculturales y a la Comunidad",
+    fuertes: ["limpio casas", "limpieza de casas", "limpiando casas", "empleada de hogar", "empleado de hogar", "empleada domestica", "trabajo domestico", "servicio domestico", "limpiadora", "limpiador", "limpieza de oficinas", "limpio oficinas", "empresa de limpieza", "limpiando oficinas", "fregadora", "barredora", "limpiacristales", "interna en una casa", "trabajo en casas"],
+    debiles: ["limpi", "plancha", "friego", "fregar", "cocino", "casas", "oficinas", "cristales", "aseos", "lavadora", "sabanas"],
+    cualificaciones: [
+      { codigo: "SSC413_1", nivel: 1, norma: "Orden PRA/260/2017",
+        nombre: "Empleo doméstico",
+        ambito: "casas particulares",
+        unidades: ["UC1330_1", "UC1331_1", "UC1332_1"] },
+      { codigo: "SSC319_1", nivel: 1, norma: "Orden PRE/2053/2015",
+        nombre: "Limpieza de superficies y mobiliario en edificios y locales",
+        ambito: "oficinas, hospitales, comercios, colegios y otros edificios",
+        unidades: ["UC0972_1", "UC0996_1", "UC1087_1", "UC1088_1"] }
+    ],
+    nota: "Si la persona limpia casas particulares, cubrí UC1330_1, UC1331_1 y UC1332_1. Si limpia oficinas, hospitales, comercios u otros edificios, cubrí UC0972_1, UC0996_1, UC1087_1 y UC1088_1 (las de maquinaria solo si las usa)."
   }
 ];
 
@@ -130,9 +223,9 @@ function unidadesDe(oficio, codigos) {
 function guiaEntrevista(oficio) {
   const lineas = [];
   lineas.push(`GUÍA OFICIAL DEL OFICIO: ${oficio.nombre}`);
-  lineas.push(`Según el catálogo oficial (INCUAL), este oficio corresponde a estas cualificaciones de nivel 2:`);
-  oficio.cualificaciones.forEach(c => lineas.push(`- ${c.codigo} ${c.nombre} (para ${c.ambito}).`));
-  lineas.push(`En la ETAPA 2, además de lo general, asegurate de cubrir estas actividades oficiales, de a una pregunta por mensaje, con palabras simples y pidiendo ejemplos concretos. Empezá por las que tengan que ver con lo que la persona ya contó. Si la persona trabajó en casas particulares, incluí las de UC2262_2; si trabajó en residencias o centros, incluí las de UC1018_2.`);
+  lineas.push(`Según el catálogo oficial (INCUAL), este oficio corresponde a estas cualificaciones:`);
+  oficio.cualificaciones.forEach(c => lineas.push(`- ${c.codigo} ${c.nombre}, nivel ${c.nivel} (para ${c.ambito}).`));
+  lineas.push(`En la ETAPA 2, además de lo general, asegurate de cubrir estas actividades oficiales, de a una pregunta por mensaje, con palabras simples y pidiendo ejemplos concretos. Empezá por las que tengan que ver con lo que la persona ya contó. ${oficio.nota || ""}`);
   for (const u of unidadesDe(oficio)) {
     const un = UNIDADES[u];
     lineas.push(`${u}:`);

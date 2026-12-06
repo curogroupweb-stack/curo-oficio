@@ -98,7 +98,11 @@ function secciones(d) {
     ["Comunidad autónoma", d.comunidad || "A completar"],
     ["Experiencia en el oficio", [d.anios && d.anios + " años", d.horas && "unas " + d.horas + " horas"].filter(Boolean).join(" · ") || "A completar"]
   ];
-  if (d.cualificaciones.length) generales.push(["Cualificación de referencia", d.cualificaciones.join(" · ") + " (nivel 2)"]);
+  if (d.cualificaciones.length) {
+    const o = biblioteca.porId(d.oficioId);
+    const niv = o ? [...new Set(o.cualificaciones.filter(c => d.cualificaciones.includes(c.codigo)).map(c => c.nivel))] : [];
+    generales.push(["Cualificación de referencia", d.cualificaciones.join(" · ") + (niv.length === 1 ? ` (nivel ${niv[0]})` : "")]);
+  }
   s.push({ id: "generales", titulo: "Datos generales", generales });
   if (d.requisitos.length) s.push({ id: "requisitos", titulo: "Comprobación de requisitos" });
   if (d.perfil) s.push({ id: "perfil", titulo: "Mi perfil profesional" });
