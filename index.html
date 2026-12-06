@@ -272,7 +272,15 @@ function avisoVoz(t){
   if(!a){ a = document.createElement("div"); a.id = "avisoVoz"; a.className = "pensando"; $("chat").appendChild(a); }
   a.textContent = t; if(!t) a.remove(); else bajar();
 }
-function precargarVoz(){ precalentarVoz(); }
+/* Preparar la voz pesa: se hace cuando la pantalla está quieta, nunca justo al tocar un botón. */
+let vozProgramada = false;
+function precargarVoz(espera = 3000){
+  if(vozProgramada) return; vozProgramada = true;
+  setTimeout(() => {
+    const correr = () => { if(document.hidden){ vozProgramada = false; return; } precalentarVoz(); };
+    if(window.requestIdleCallback) requestIdleCallback(correr, { timeout: 6000 }); else correr();
+  }, espera);
+}
 /* Divide el texto en frases para empezar a hablar enseguida (la primera frase suena mientras se prepara la siguiente). */
 function enFrases(t){
   const crudas = t.match(/[^.!?¿¡:;\n]+[.!?:;\n]*|[¿¡][^.!?]+[.!?]*/g) || [t];
@@ -875,7 +883,7 @@ setTimeout(async () => {
   try{
     const m = await import("./piper/piper-tts-web.js");
     const guardadas = await m.stored();
-    if(guardadas.includes(VOCES_PIPER[S.genero])) precalentarVoz();
+    if(guardadas.includes(VOCES_PIPER[S.genero])) precargarVoz(4000);
   }catch(e){}
 }, 1200);
 
