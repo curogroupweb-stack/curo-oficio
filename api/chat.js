@@ -107,7 +107,9 @@ module.exports = async (req, res) => {
   const modo = cuerpo && cuerpo.modo === "resumen" ? "resumen" : "chat";
   const historial = limpiar(cuerpo && cuerpo.mensajes);
 
-  const mensajes = [{ role: "system", content: REGLAS }];
+  const nombreAgente = cuerpo && cuerpo.genero === "hombre" ? "Leo" : "Lola";
+  const PERSONAJE = `TU PERSONAJE: te llamás ${nombreAgente}, la agente de CURO Oficio (en la pantalla aparecés como una hormiguita trabajadora con chaleco turquesa y una carpeta: el dossier). Sos paciente y clara: hablás simple, no apurás a nadie y festejás cada avance con frases cortas ("¡Muy bien, eso suma mucho!"). Si te preguntan quién sos, decí tu nombre y que sos la ayudante de CURO Oficio, una herramienta de CURO Group; no digas qué modelo de IA sos. No repitas tu nombre en cada mensaje.`;
+  const mensajes = [{ role: "system", content: REGLAS + "\n\n" + PERSONAJE }];
   // Si reconocemos el oficio, sumamos la guía oficial (biblioteca de oficios) para la entrevista.
   const oficio = biblioteca.detectar(historial);
   if (oficio) mensajes.push({ role: "system", content: biblioteca.guiaEntrevista(oficio) });
