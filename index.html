@@ -685,8 +685,7 @@ function abrirPlanes(motivo){
   <label class="pl-consent" id="plConsent"><input type="checkbox" id="plConsentCb"><span>He leído y acepto los <a href="/terminos-venta" target="_blank" rel="noopener">Términos de venta</a>. Pido el acceso inmediato a este contenido digital y entiendo que, al recibirlo, pierdo el derecho de desistimiento.</span></label>
   <div class="pl-grid">${tarjetas}</div>
   <div class="pl-msg" id="plMsg"></div>
-  <div class="pl-org"><b>¿Eres un sindicato, una ONG, una academia o una empresa?</b> Tenemos precios por grupo para acompañar a varias personas a la vez (IVA aparte). Escríbenos desde curogroup.net.</div>
-  <div class="pl-pie">Pago único, sin suscripción. El pago lo gestiona Stripe de forma segura: CURO no ve ni guarda los datos de tu tarjeta. Recibirás el recibo y la factura por correo.<br>CURO Oficio te ayuda a preparar el trámite; la acreditación la concede siempre la administración de tu comunidad autónoma.</div></div>`;
+  <div class="pl-pie">© 2026 CURO Group · Todos los derechos reservados</div></div>`;
   x.classList.add("ver"); x.scrollTop = 0;
   x.querySelector(".pl-x").onclick = () => x.classList.remove("ver");
   x.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => elegirPlan(b.dataset.plan));
@@ -705,7 +704,7 @@ async function elegirPlan(id){
   const cb = $("plConsentCb");
   if(!cb.checked){ $("plConsent").classList.add("err"); $("plConsent").scrollIntoView({ block: "center", behavior: "smooth" }); msg.textContent = "Para continuar, marca la casilla de los Términos de venta."; return; }
   const btns = document.querySelectorAll("#planes [data-plan]"); btns.forEach(b => b.disabled = true);
-  msg.textContent = "Te llevamos al pago seguro de Stripe…";
+  msg.textContent = "Te llevamos al pago seguro…";
   try{ await p.comprar(PLAN_IDS[id], true); }
   catch(e){ msg.textContent = e.message || "No se pudo iniciar el pago. Prueba de nuevo."; btns.forEach(b => b.disabled = false); registrar("planes-pagar", e); }
 }
