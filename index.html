@@ -94,6 +94,12 @@ html.embebido .pie{display:none}
 @media (max-width:820px){#planes .pl-grid{grid-template-columns:1fr}#planes .pl-hero h1{font-size:24px}}
 .resumen .dossier{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .resumen .dossier p{color:var(--muted);font-size:14px}
+/* ---------- Cuenta CURO ---------- */
+#cuenta{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 12px 8px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:13.5px;color:var(--navy)}
+#cuenta.ver{display:flex}
+#cuenta .txt{flex:1;min-width:180px;line-height:1.4}
+#cuenta .estado{color:var(--muted)}
+#cuenta .btn{padding:7px 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -107,6 +113,7 @@ html.embebido .pie{display:none}
     <button class="btn" id="bPlanes">Planes</button>
   </header>
 
+  <div id="cuenta" aria-live="polite"></div>
   <main id="zona">
     <div id="chat"></div>
   </main>
@@ -432,7 +439,7 @@ $("bEnviar").onclick = enviar;
 const SALUDO = "¡Hola! Soy el asistente de CURO Oficio. Te voy a hacer unas preguntas para ver si puedes pedir que te reconozcan de forma oficial tu experiencia de trabajo, y después para conocer bien lo que haces. Puedes responder hablando, con el micrófono, o escribiendo. Para empezar: ¿a qué te dedicas?";
 function pintarAviso(){
   const d = document.createElement("div"); d.className = "aviso";
-  d.innerHTML = "<b>Importante:</b> CURO Oficio te ayuda a <b>preparar</b> el trámite. No es un organismo oficial: la acreditación la da siempre la administración de tu comunidad autónoma. Tus respuestas las procesa un servicio de inteligencia artificial; no compartas números de documentos ni datos de salud.";
+  d.innerHTML = "<b>Importante:</b> CURO Oficio te ayuda a <b>preparar</b> el trámite. No es un organismo oficial: la acreditación la da siempre la administración de tu comunidad autónoma. Tus respuestas las procesa un servicio de inteligencia artificial; no compartas números de documentos ni datos de salud. Si entras con tu cuenta CURO, guardamos la conversación para que sigas otro día; «Empezar de nuevo» la borra.";
   $("chat").appendChild(d);
 }
 function empezarConversacion(){
@@ -599,6 +606,90 @@ const previos = cargar();
 modoChat();
 if(previos.length){ S.mensajes = previos; pintarAviso(); previos.forEach(pintarMensaje); }
 else { empezarConversacion(); }
+
+/* ---------- Cuenta CURO: guardar el avance para seguir otro día ---------- */
+// Dentro de curogroup.net, la web de CURO presta la sesión de la cuenta (window.parent.curoOficioCuenta).
+const CUENTA = { sesion: null, cargada: false, timer: null, espera: null };
+function puente(){ try{ return (window.parent !== window && window.parent.curoOficioCuenta) || null; }catch(e){ return null; } }
+async function leerSesion(){ const p = puente(); if(!p) return null; try{ const s = await p.sesion(); return s && s.token && s.url ? s : null; }catch(e){ return null; } }
+function sb(ruta, op = {}){
+  const s = CUENTA.sesion;
+  return fetch(s.url + "/rest/v1/" + ruta, Object.assign({}, op, { headers: Object.assign({ apikey: s.clave, Authorization: "Bearer " + s.token, "Content-Type": "application/json" }, op.headers || {}) }));
+}
+function estadoCuenta(t){ const e = document.querySelector("#cuenta .estado"); if(e) e.textContent = t; }
+function pintarCuenta(){
+  const c = $("cuenta"), p = puente();
+  if(!p){ c.classList.remove("ver"); return; }
+  c.innerHTML = ""; c.classList.add("ver");
+  const t = document.createElement("div"); t.className = "txt";
+  if(CUENTA.sesion){
+    t.innerHTML = "💾 Tu avance se guarda en tu cuenta CURO. <span class='estado'></span>";
+    c.appendChild(t);
+  } else {
+    t.textContent = "💾 Entra con tu cuenta CURO para guardar tu avance y seguir otro día.";
+    c.appendChild(t);
+    [["Entrar","entrar",true],["Crear cuenta","crear",false]].forEach(([l,f,pri]) => {
+      const b = document.createElement("button"); b.className = "btn" + (pri ? " primary" : ""); b.textContent = l;
+      b.onclick = () => { try{ p[f](); }catch(e){} esperarSesion(); }; c.appendChild(b);
+    });
+  }
+}
+// Mientras la persona no entró, revisamos cada pocos segundos si ya inició sesión en la web.
+function esperarSesion(){
+  if(CUENTA.espera || !puente()) return;
+  CUENTA.espera = setInterval(async () => {
+    if(CUENTA.sesion){ clearInterval(CUENTA.espera); CUENTA.espera = null; return; }
+    const s = await leerSesion();
+    if(s){ clearInterval(CUENTA.espera); CUENTA.espera = null; await conectarCuenta(s); }
+  }, 3000);
+}
+const valido = m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string";
+async function conectarCuenta(s){
+  CUENTA.sesion = s; CUENTA.cargada = false; pintarCuenta(); estadoCuenta("Buscando tu conversación…");
+  try{
+    const r = await sb("oficio_conversaciones?select=mensajes,genero&user_id=eq." + encodeURIComponent(s.id));
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    const filas = await r.json();
+    const remotos = (filas[0] && Array.isArray(filas[0].mensajes) ? filas[0].mensajes : []).filter(valido);
+    const usuario = l => l.filter(m => m.role === "user").length;
+    CUENTA.cargada = true;
+    if(usuario(remotos) > usuario(S.mensajes)){
+      // La cuenta tiene una conversación más avanzada: la recuperamos.
+      callar(); S.mensajes = remotos; guardarLocal();
+      if(filas[0].genero === "hombre" || filas[0].genero === "mujer") elegirGenero(filas[0].genero);
+      $("chat").innerHTML = ""; pintarAviso(); S.mensajes.forEach(pintarMensaje);
+      const d = document.createElement("div"); d.className = "aviso"; d.textContent = "Recuperamos tu conversación guardada. Puedes seguir donde la dejaste.";
+      $("chat").appendChild(d); bajar();
+      estadoCuenta("✓ Conversación recuperada");
+    } else {
+      guardarEnCuenta();
+    }
+  }catch(e){ estadoCuenta("No pude leer tu cuenta ahora."); registrar("cuenta-leer", e); }
+}
+function guardarEnCuenta(){
+  if(!CUENTA.sesion || !CUENTA.cargada) return;
+  clearTimeout(CUENTA.timer); estadoCuenta("Guardando…");
+  CUENTA.timer = setTimeout(async () => {
+    try{
+      const s = await leerSesion();
+      if(!s){ CUENTA.sesion = null; pintarCuenta(); esperarSesion(); return; }
+      CUENTA.sesion = s;
+      const r = await sb("oficio_conversaciones?on_conflict=user_id", { method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ user_id: s.id, mensajes: S.mensajes.slice(-200), genero: S.genero, actualizado: new Date().toISOString() }) });
+      if(!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 200));
+      estadoCuenta("✓ Guardado");
+    }catch(e){ estadoCuenta("No se pudo guardar; lo intento de nuevo con tu próxima respuesta."); registrar("cuenta-guardar", e); }
+  }, 1200);
+}
+const guardarLocal = guardar;
+guardar = function(){ guardarLocal(); guardarEnCuenta(); };
+(async () => {
+  if(!puente()) return;
+  pintarCuenta();
+  const s = await leerSesion();
+  if(s) await conectarCuenta(s); else esperarSesion();
+})();
 </script>
 </body>
 </html>
