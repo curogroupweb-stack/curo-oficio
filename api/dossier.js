@@ -10,15 +10,19 @@ const biblioteca = require("./_biblioteca.js");
 // Planes de pago de CURO Oficio (fichas en la Tienda CURO). El dossier es para quien tiene Dossier o Completo.
 const PLANES_DOSSIER = ["3ab829b3-83e3-4c92-8382-24540e1d9151", "af0578b1-3983-4e08-a1c8-edb6431014d0"];
 const SITIO = process.env.CURO_SITE_URL || "https://curogroup.net";
-async function tienePlan(req){
+const PLAN_COMPLETO = "af0578b1-3983-4e08-a1c8-edb6431014d0";
+// Devuelve "completo", "dossier" o null según lo que compró la persona.
+async function planDe(req){
   const h = req.headers["authorization"] || "";
-  if(!/^Bearer\s+\S+/.test(h)) return false;
+  if(!/^Bearer\s+\S+/.test(h)) return null;
   try{
     const r = await fetch(SITIO + "/api/my-entitlements", { headers: { Authorization: h } });
-    if(!r.ok) return false;
+    if(!r.ok) return null;
     const d = await r.json();
-    return (d.items || []).some(x => x && x.content && PLANES_DOSSIER.includes(x.content.id));
-  }catch(e){ console.error("No se pudo comprobar el plan:", e.message); return false; }
+    const ids = (d.items || []).map(x => x && x.content && x.content.id).filter(Boolean);
+    if (ids.includes(PLAN_COMPLETO)) return "completo";
+    return ids.some(id => PLANES_DOSSIER.includes(id)) ? "dossier" : null;
+  }catch(e){ console.error("No se pudo comprobar el plan:", e.message); return null; }
 }
 
 const EXTRA_OFICIO = (oficio) => `
@@ -43,11 +47,14 @@ Con lo que la persona contó, devolvé SOLO un objeto JSON válido, sin texto an
  "horas_experiencia": "horas aproximadas totales, con punto de miles (ej. 8.500); 1 año a jornada completa son unas 1.700 horas",
  "perfil": "3 a 5 frases en primera persona sobre su trabajo",
  "requisitos": [ { "requisito": "${P === paises.PAISES.ES ? "Edad | Experiencia laboral | Formación | Situación legal | Papeles que prueban el trabajo | Vivir o trabajar en la comunidad" : "Experiencia en el oficio | Formación | Papeles que prueban el trabajo | Oficio dentro del catálogo oficial"}", "situacion": "una frase en primera persona", "estado": "cumple | no_cumple | confirmar" } ],
- "experiencia": [ { "puesto": "", "lugar": "tipo de lugar y ciudad si la dijo (no inventes nombres de empresas)", "desde": "", "hasta": "", "jornada": "", "horas": "horas aproximadas en ese trabajo",
+ "experiencia": [ { "puesto": "", "lugar": "tipo de lugar y ciudad si la dijo (no inventes nombres de empresas)", "tipo": "empresa | familia (trabajó en la casa de una familia o persona particular) | cuenta_propia (autónomo/a) | voluntariado (voluntariado o prácticas) | sin_contrato (trabajó sin contrato ni alta)", "desde": "", "hasta": "", "jornada": "", "horas": "horas aproximadas en ese trabajo",
    "tareas": ["frases en primera persona, concretas, con vocabulario del oficio"], "herramientas": ["..."], "normas": ["normas de seguridad, higiene o calidad que dijo cumplir"] } ],
  "competencias": [ { "area": "nombre corto del área de trabajo", "descripcion": "1 o 2 frases en primera persona: lo que sabe hacer" } ],
  "situacion_resuelta": { "situacion": "qué pasó", "como": "cómo lo resolvió, en primera persona" },
  "formacion": [ { "curso": "", "centro": "", "anio": "", "horas": "" } ],
+ "idiomas": { "materna": "su lengua materna si la dijo", "otros": [ { "idioma": "", "nivel": "básico | intermedio | avanzado" } ] },
+ "competencias_digitales": "qué usa (móvil, WhatsApp, correo, internet...) si lo dijo",
+ "permiso_conducir": "si dijo que tiene carné y de qué tipo, o que no tiene",
  "documentos": [ { "documento": "", "para_que": "para qué sirve, en pocas palabras", "tiene": true } ],
  "pendientes": ["datos importantes que faltan o hay que confirmar"]
 }
@@ -81,17 +88,20 @@ module.exports = async (req, res) => {
   let cuerpo = req.body;
   if (typeof cuerpo === "string") { try { cuerpo = JSON.parse(cuerpo); } catch { cuerpo = {}; } }
   cuerpo = cuerpo || {};
-  if(!(await tienePlan(req))){ res.status(402).json({ error: "El dossier está en los planes Dossier y Completo. Entra con tu cuenta CURO y elige un plan." }); return; }
+  const plan = await planDe(req);
+  if(!plan){ res.status(402).json({ error: "El dossier está en los planes Dossier y Completo. Entra con tu cuenta CURO y elige un plan." }); return; }
 
   // Paso B: armar el archivo
   if (cuerpo.datos) {
     try {
       const formato = cuerpo.formato === "docx" ? "docx" : "pdf";
-      const archivo = formato === "pdf" ? await pdf(cuerpo.datos) : await word(cuerpo.datos);
+      const op = { completo: plan === "completo" };
+      const archivo = formato === "pdf" ? await pdf(cuerpo.datos, op) : await word(cuerpo.datos, op);
       const n = normalizar(cuerpo.datos).nombre;
-      const nombre = ("CURO Oficio dossier" + (n ? " " + n : "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").trim() + "." + formato;
+      const nombre = ((op.completo ? "CURO Oficio carpeta completa" : "CURO Oficio dossier") + (n ? " " + n : "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").trim() + "." + formato;
       res.setHeader("Content-Type", formato === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
       res.setHeader("Content-Disposition", `attachment; filename="${nombre}"`);
+      res.setHeader("X-Curo-Plan", plan);
       res.status(200).send(archivo);
     } catch (e) {
       console.error("Fallo al armar el dossier:", e && e.stack || e);
@@ -142,6 +152,7 @@ function normalizarParaCliente(d) {
     situacion_resuelta: n.situacion, formacion: n.formacion,
     documentos: n.documentos.map(x => ({ documento: x.documento, para_que: x.para, tiene: x.tiene })),
     pendientes: n.pendientes,
+    idiomas: n.idiomas, competencias_digitales: n.digitales, permiso_conducir: n.conducir,
     oficio_id: n.oficioId, cualificaciones: n.cualificaciones, estandar: n.estandar, pais: n.pais
   };
 }

@@ -713,9 +713,9 @@ const PLANES = [
   { id:"gratis", tag:"PARA EMPEZAR", nombre:"Gratis", precio:0,
     items:[["Revisión de requisitos"],["Entrevista sobre tu trabajo, hablando o escribiendo"],["Resumen en pantalla para descargar"]] },
   { id:"dossier", tag:"PARA PRESENTAR", nombre:"Dossier", precio:29, destacado:true,
-    items:[["Todo lo del plan Gratis"],["Dossier completo en PDF y en Word"],["Portada formal y presentación profesional"],["Tu historial, tus tareas y tu formación, ordenados"],["Lista de papeles para juntar"]] },
+    items:[["Todo lo del plan Gratis"],["Dossier completo en PDF y en Word"],["Tu historial, tus tareas y tu formación, ordenados"],["Lista de papeles con sus nombres oficiales"],["Guía paso a paso para presentar la solicitud"],["Plantillas de cada papel, para completar sin errores"],["Índice para armar tu carpeta"]] },
   { id:"completo", tag:"PARA BUSCAR TRABAJO", nombre:"Completo", precio:59,
-    items:[["Todo lo del plan Dossier"],["Ensayo de la entrevista con el evaluador",1],["Ensayo de entrevista con una empresa",1],["Currículum en PDF y en Word",1],["Empresas de tu oficio cerca de tu casa",1]] }
+    items:[["Todo lo del plan Dossier"],["Currículum europeo (Anexo II) ya escrito con tus datos"],["Certificación de la empresa (Anexo IV) ya escrita, lista para firmar"],["Declaraciones y escritos que te correspondan, ya escritos"],["Ensayo de la entrevista con el evaluador",1],["Empresas de tu oficio cerca de tu casa",1]] }
 ];
 const euros = n => n.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
 /* Planes de pago: fichas de la Tienda CURO (Stripe). La cuenta CURO dice qué planes tiene la persona. */
@@ -832,7 +832,7 @@ async function bajarDossier(formato, boton){
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
     if(!document.querySelector(".festejo")){
       const f = document.createElement("div"); f.className = "festejo";
-      f.innerHTML = `<img src="agente/lola-celebra.png" alt="" width="80" height="80"><span><b>¡Tu dossier está listo!</b> Revísalo, marca tu nivel en cada actividad y fírmalo antes de presentarlo.</span>`;
+      f.innerHTML = `<img src="agente/lola-celebra.png" alt="" width="80" height="80"><span><b>¡Tu carpeta está lista!</b> Empieza por la página «Cómo usar esta carpeta»: ahí ves qué ya está hecho y qué completas tú.</span>`;
       $("chat").appendChild(f); bajar();
     }
   }catch(e){ mostrarError(e.message); registrar("dossier", e); }
@@ -845,7 +845,7 @@ function cajaDossier(){
   c.appendChild(t);
   const acc = document.createElement("div"); acc.className = "acciones";
   if(tienePlan("dossier")){
-    [["pdf","Descargar dossier en PDF"],["docx","Descargar en Word"]].forEach(([f,l],i) => {
+    [["pdf","Descargar carpeta en PDF"],["docx","Descargar en Word"]].forEach(([f,l],i) => {
       const b = document.createElement("button"); b.className = "btn" + (i?"":" primary"); b.textContent = l;
       b.onclick = () => bajarDossier(f, b); acc.appendChild(b);
     });

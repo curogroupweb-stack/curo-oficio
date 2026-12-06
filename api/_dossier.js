@@ -13,6 +13,7 @@ const RUTA = path.join(__dirname, "_fuentes");
 const LOGO = () => fs.readFileSync(path.join(RUTA, "logo.png"));
 const biblioteca = require("./_biblioteca.js");
 const paises = require("./_paises.js");
+const { carpeta } = require("./_carpeta.js");
 
 /* ---------- Datos: limpieza y valores por defecto ---------- */
 const txt = v => (v == null ? "" : String(v)).replace(/\s+/g, " ").trim();
@@ -37,7 +38,7 @@ function normalizar(d) {
     requisitos: lista(d.requisitos).map(r => ({ requisito: txt(r.requisito), situacion: txt(r.situacion), estado: estado(r.estado) })).filter(r => r.requisito),
     experiencia: lista(d.experiencia).map(x => ({
       puesto: txt(x.puesto), lugar: txt(x.lugar), desde: txt(x.desde), hasta: txt(x.hasta),
-      jornada: txt(x.jornada), horas: txt(x.horas),
+      jornada: txt(x.jornada), horas: txt(x.horas), tipo: txt(x.tipo).toLowerCase(),
       tareas: listaTxt(x.tareas), herramientas: listaTxt(x.herramientas), normas: listaTxt(x.normas)
     })).filter(x => x.puesto || x.lugar || x.tareas.length),
     competencias: lista(d.competencias).map(c => ({ area: txt(c.area), descripcion: txt(c.descripcion) })).filter(c => c.area || c.descripcion),
@@ -46,6 +47,8 @@ function normalizar(d) {
     formacion: lista(d.formacion).map(f => ({ curso: txt(f.curso), centro: txt(f.centro), anio: txt(f.anio), horas: txt(f.horas) })).filter(f => f.curso),
     documentos: lista(d.documentos).map(x => ({ documento: txt(x.documento), para: txt(x.para_que), tiene: x.tiene === true })).filter(x => x.documento),
     pendientes: listaTxt(d.pendientes),
+    idiomas: { materna: txt(d.idiomas && d.idiomas.materna), otros: lista(d.idiomas && d.idiomas.otros).map(o => ({ idioma: txt(o && o.idioma || o), nivel: txt(o && o.nivel) })).filter(o => o.idioma) },
+    digitales: txt(d.competencias_digitales), conducir: txt(d.permiso_conducir),
     pais: paises.codigoValido(d.pais),
     ...(paises.codigoValido(d.pais) === "ES" ? referencia(d) : { oficioId: "", cualificaciones: [], estandar: [] })
   };
@@ -86,6 +89,13 @@ const LEYENDA = "Marca tu nivel en cada actividad antes de presentar el dossier,
 
 const ETIQUETA = { cumple: "Cumple", no_cumple: "No cumple todavía", confirmar: "Falta confirmar" };
 const COLOR_EST = { cumple: C.tealOscuro, no_cumple: C.rojo, confirmar: C.violet };
+// Colores de las etiquetas de la carpeta: [texto, fondo]
+const COLOR_ETQ = { curo: ["#1d6f6b", "#e2f4f3"], borrador: ["#2f5ae8", "#e8eefd"], tu: ["#6636e0", "#efe9fc"], firma: ["#121a3a", "#e6e8f0"] };
+const PARTES = (cp) => [
+  { n: 1, titulo: "Tu " + "dossier", sub: "Tu experiencia contada como la pide la administración. Te sirve para la entrevista con la persona asesora.", m: "curo" },
+  { n: 2, titulo: "Papeles y cómo presentarlos", sub: "Qué documentos se presentan, quién los hace, dónde se descargan y los pasos de la solicitud.", m: "curo" },
+  { n: 3, titulo: cp.completo ? "Borradores listos para firmar" : "Plantillas para completar", sub: cp.completo ? "Tus papeles ya escritos con tus datos: revísalos, pásalos al modelo oficial y fírmalos." : "Una hoja guía por cada papel, con lo que va en cada espacio.", m: cp.completo ? "borrador" : "tu" }
+];
 const fechaHoy = () => new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" });
 const periodo = x => [x.desde, x.hasta].filter(Boolean).join(" – ");
 const avisoDe = d => d.pais === "ES"
@@ -116,16 +126,17 @@ function secciones(d) {
   else if (d.competencias.length) s.push({ id: "competencias", titulo: "Lo que sé hacer en mi oficio" });
   if (d.situacion) s.push({ id: "situacion", titulo: "Una situación que resolví" });
   s.push({ id: "formacion", titulo: "Formación" });
-  if (d.documentos.length) s.push({ id: "documentos", titulo: "Documentos para presentar" });
+  if (d.documentos.length) s.push({ id: "documentos", titulo: "Papeles que ya tienes y que te faltan" });
   if (d.pendientes.length) s.push({ id: "pendientes", titulo: "Datos que faltan completar" });
   s.push({ id: "declaracion", titulo: "Declaración y firma" });
   return s;
 }
 
 /* =================================================================== PDF */
-function pdf(datos) {
+function pdf(datos, op = {}) {
   const PDFDocument = require("pdfkit");
   const d = normalizar(datos);
+  const cp = carpeta(d, op);
   const doc = new PDFDocument({ size: "A4", margins: { top: 74, bottom: 66, left: 56, right: 56 }, bufferPages: true,
     info: { Title: tituloDe(d) + (d.nombre ? " · " + d.nombre : ""), Author: "CURO Oficio · CURO Group", Creator: "CURO Oficio" } });
   doc.registerFont("R", path.join(RUTA, "Inter-Regular.otf"));
@@ -196,16 +207,18 @@ function pdf(datos) {
     doc.y += 2;
   };
   // Tabla simple: anchos en proporción; celdas de texto o {t, color, f}
-  const tabla = (cabecera, filas, prop) => {
+  const tabla = (cabecera, filas, prop, alto = 0) => {
     const anchos = prop.map(p => p * ANCHO), pad = 7;
     const fila = (celdas, cab) => {
       const altos = celdas.map((c, i) => {
         if (c && c.cajas) return 12;
         const t = typeof c === "object" ? c.t : c;
         doc.font(cab ? "S" : (c && c.f) || "R").fontSize(cab ? 8.5 : 9.8);
-        return doc.heightOfString(t || " ", { width: anchos[i] - 2 * pad, lineGap: 2 });
+        let hh = doc.heightOfString(t || " ", { width: anchos[i] - 2 * pad, lineGap: 2 });
+        if (c && typeof c === "object" && c.sub) { doc.font("R").fontSize(8.5); hh += 3 + doc.heightOfString(c.sub, { width: anchos[i] - 2 * pad, lineGap: 1.5 }); }
+        return hh;
       });
-      const h = Math.max(...altos) + 2 * pad;
+      const h = Math.max(Math.max(...altos) + 2 * pad, cab ? 0 : alto);
       if (doc.y + h > limite()) { doc.addPage(); if (!cab) fila(cabecera, true); }
       const yy = doc.y; let x = M;
       if (cab) doc.rect(M, yy, ANCHO, h).fill(C.fondo);
@@ -223,14 +236,172 @@ function pdf(datos) {
         const t = typeof c === "object" ? c.t : c;
         doc.font(cab ? "S" : (c && c.f) || "R").fontSize(cab ? 8.5 : 9.8).fillColor(cab ? C.muted : (c && c.color) || C.navy)
           .text(t || "", x + pad, yy + pad, { width: anchos[i] - 2 * pad, lineGap: 2, characterSpacing: cab ? 0.4 : 0 });
+        if (c && typeof c === "object" && c.sub) doc.font("R").fontSize(8.5).fillColor(C.muted).text(c.sub, x + pad, doc.y + 3, { width: anchos[i] - 2 * pad, lineGap: 1.5 });
+        if (alto && !cab) doc.rect(x, yy, 0.6, h).fill(C.line);
         x += anchos[i];
       });
+      if (alto && !cab) doc.rect(M + ANCHO - 0.6, yy, 0.6, h).fill(C.line);
       doc.rect(M, yy + h - 0.7, ANCHO, 0.7).fill(C.line);
       doc.y = yy + h; doc.x = M;
     };
     fila(cabecera, true); filas.forEach(f => fila(f));
     doc.moveDown(0.4);
   };
+
+
+  /* ----- Bloques de la carpeta (guía, papeles, plantillas, índice) ----- */
+  const etiqueta = (m, x = M, yy = doc.y) => {
+    const [col, fondo] = COLOR_ETQ[m]; const texto = cp.ETQ[m];
+    doc.font("B").fontSize(7.5);
+    const w = doc.widthOfString(texto, { characterSpacing: 0.6 }) + 18;
+    doc.roundedRect(x, yy, w, 17, 8.5).fill(fondo);
+    doc.fillColor(col).text(texto, x + 9, yy + 5, { characterSpacing: 0.6, lineBreak: false });
+    return w;
+  };
+  const tituloSimple = t => {
+    espacio(110);
+    if (doc.y > doc.page.margins.top + 5) doc.moveDown(0.8);
+    doc.font("B").fontSize(16).fillColor(C.navy).text(t, M, doc.y, { width: ANCHO });
+    doc.rect(M, doc.y + 4, ANCHO, 1).fill(C.line);
+    doc.y += 14; doc.x = M;
+  };
+  const sub2 = t => { espacio(130); doc.moveDown(0.6); doc.font("S").fontSize(9).fillColor(C.tealOscuro).text(t.toUpperCase(), M, doc.y, { characterSpacing: 0.8, width: ANCHO }); doc.moveDown(0.35); };
+  const casilla = (x, yy, col = C.muted) => doc.roundedRect(x, yy, 11, 11, 2).lineWidth(1).stroke(col);
+  const portadilla = parte => {
+    doc.addPage();
+    const top = 150;
+    doc.rect(M, top, 6, 220).fill(grad(M, M + 6));
+    doc.font("S").fontSize(10).fillColor(C.tealOscuro).text("PARTE " + parte.n, M + 26, top + 4, { characterSpacing: 2 });
+    doc.font("B").fontSize(34).fillColor(C.navy).text(parte.titulo, M + 26, top + 26, { width: ANCHO - 60, lineGap: 2 });
+    doc.font("R").fontSize(12.5).fillColor(C.muted).text(parte.sub, M + 26, doc.y + 14, { width: ANCHO - 90, lineGap: 4 });
+    etiqueta(parte.m, M + 26, doc.y + 22);
+    doc.addPage();
+  };
+  const bloque = b => {
+    if (b.tipo === "h") return tituloSimple(b.t);
+    if (b.tipo === "h2") return sub2(b.t);
+    if (b.tipo === "salto") { doc.addPage(); return; }
+    if (b.tipo === "etiqueta") { espacio(30); etiqueta(b.m); doc.y += 26; doc.x = M; return; }
+    if (b.tipo === "p") return parrafo(b.t, { s: b.s || 10.5 });
+    if (b.tipo === "nota") { doc.moveDown(0.3); return parrafo(b.t, { s: 9, c: b.f ? C.navy : C.muted, f: b.f || "R" }); }
+    if (b.tipo === "lista") return b.items.forEach(t => vinieta(t, M));
+    if (b.tipo === "tabla") { espacio(b.antes || 60); return tabla(b.cab, b.filas, b.prop, b.alto || 0); }
+    if (b.tipo === "dos") {
+      const g = 14, w = (ANCHO - g) / 2, pad = 14;
+      const alto = lado => { doc.font("S").fontSize(11); let h = 22 + 8; doc.font("R").fontSize(9.8); lado.items.forEach(t => h += doc.heightOfString(t, { width: w - 2 * pad - 16, lineGap: 2 }) + 7); return h + pad; };
+      const h = Math.max(alto(b.izq), alto(b.der)) + 10;
+      espacio(h + 10);
+      const y0 = doc.y;
+      [b.izq, b.der].forEach((lado, i) => {
+        const x = M + i * (w + g), [col, fondo] = COLOR_ETQ[lado.marca];
+        doc.roundedRect(x, y0, w, h, 10).fill(fondo);
+        doc.font("B").fontSize(11.5).fillColor(col).text(lado.titulo, x + pad, y0 + pad, { width: w - 2 * pad });
+        let yy = y0 + pad + 26;
+        lado.items.forEach(t => {
+          doc.circle(x + pad + 3, yy + 5.5, 2.2).fill(col);
+          doc.font("R").fontSize(9.8).fillColor(C.navy).text(t, x + pad + 16, yy, { width: w - 2 * pad - 16, lineGap: 2 });
+          yy = doc.y + 7;
+        });
+      });
+      doc.y = y0 + h + 6; doc.x = M; return;
+    }
+    if (b.tipo === "leyenda") return b.items.forEach(([m, t]) => {
+      espacio(30); const yy = doc.y; const w = etiqueta(m, M, yy);
+      doc.font("R").fontSize(9.5).fillColor(C.navy);
+      const x = M + Math.max(w, 150) + 12;
+      doc.text(t, x, yy + 3, { width: M + ANCHO - x, lineGap: 2 });
+      doc.y = Math.max(doc.y, yy + 17) + 5; doc.x = M;
+    });
+    if (b.tipo === "pasos") return b.items.forEach(([t, dd], i) => {
+      const fs = b.chico ? 9.3 : 10;
+      doc.font("R").fontSize(fs);
+      const hh = doc.heightOfString(dd, { width: ANCHO - 34, lineGap: 2.5 }) + (b.chico ? 16 : 22);
+      espacio(hh + 6);
+      const yy = doc.y;
+      doc.circle(M + 10, yy + 9, 10).fill(grad(M, M + 20));
+      doc.font("B").fontSize(9.5).fillColor("#ffffff").text(String(i + 1), M, yy + 4, { width: 20, align: "center" });
+      doc.font("S").fontSize(10.8).fillColor(C.navy).text(t, M + 34, yy + 2, { width: ANCHO - 34 });
+      doc.font("R").fontSize(fs).fillColor("#3a4060").text(dd, M + 34, doc.y + 1, { width: ANCHO - 34, lineGap: b.chico ? 1.5 : 2.5 });
+      doc.y += b.chico ? 6 : 9; doc.x = M;
+    });
+    if (b.tipo === "instr") {
+      doc.font("R").fontSize(9.5);
+      const hs = b.items.map(t => doc.heightOfString(t, { width: ANCHO - 54, lineGap: 2 }) + 4);
+      const h = hs.reduce((a, x) => a + x, 0) + 36;
+      espacio(h + 8);
+      const y0 = doc.y;
+      doc.roundedRect(M, y0, ANCHO, h, 8).fill(C.fondo);
+      doc.font("S").fontSize(9).fillColor(C.tealOscuro).text("QUÉ HACER CON ESTA HOJA", M + 14, y0 + 11, { characterSpacing: 0.8 });
+      let yy = y0 + 28;
+      b.items.forEach((t, i) => {
+        doc.font("B").fontSize(9.5).fillColor(C.tealOscuro).text((i + 1) + ".", M + 14, yy, { lineBreak: false });
+        doc.font("R").fontSize(9.5).fillColor(C.navy).text(t, M + 34, yy, { width: ANCHO - 54, lineGap: 2 });
+        yy = doc.y + 4;
+      });
+      doc.y = y0 + h + 10; doc.x = M; return;
+    }
+    if (b.tipo === "campos") {
+      const LW = 150, VW = ANCHO - LW - (b.grupo ? 24 : 0), x0 = M + (b.grupo ? 12 : 0);
+      const largo = l => /actividades|lo que hac|funciones/i.test(l);
+      const medir = ([l, v, hint]) => {
+        doc.font("S").fontSize(10);
+        if (v) return Math.max(doc.heightOfString(v, { width: VW - 10, lineGap: 2 }), 12) + 12;
+        return largo(l) ? 70 : 30;
+      };
+      const total = b.items.reduce((a, it) => a + medir(it), 0) + (b.grupo ? 16 : 0);
+      espacio(Math.min(total, 120) + 6);
+      const y0 = doc.y; let yy = y0 + (b.grupo ? 8 : 0), partido = false;
+      b.items.forEach(it => {
+        const [l, v, hint] = it; let h = medir(it);
+        if (yy + h > limite()) { doc.addPage(); yy = doc.y; partido = true; }
+        doc.font("R").fontSize(9).fillColor(C.muted).text(l, x0, yy + 4, { width: LW - 10 });
+        if (v) doc.font("S").fontSize(10).fillColor(C.navy).text(v, x0 + LW, yy + 3, { width: VW - 10, lineGap: 2 });
+        else {
+          if (hint) doc.font("R").fontSize(7.8).fillColor("#9aa0b8").text(hint, x0 + LW, yy + 2, { width: VW - 10 });
+          const lineas = largo(l) ? 3 : 1;
+          for (let k = 0; k < lineas; k++) doc.rect(x0 + LW, yy + h - 6 - k * 20, VW - 10, 0.7).fill("#b9bfd3");
+        }
+        yy += h;
+      });
+      if (b.grupo && !partido) { doc.roundedRect(M, y0, ANCHO, yy - y0 + 8, 8).lineWidth(0.8).stroke(C.line); yy += 8; }
+      doc.y = yy + 8; doc.x = M; return;
+    }
+    if (b.tipo === "checks") return b.items.forEach(([t]) => {
+      doc.font("R").fontSize(10.5); const h = doc.heightOfString(t, { width: ANCHO - 22, lineGap: 3 });
+      espacio(h + 6); const yy = doc.y; casilla(M, yy + 1);
+      doc.fillColor(C.navy).text(t, M + 22, yy, { width: ANCHO - 22, lineGap: 3 }); doc.y += 5;
+    });
+    if (b.tipo === "orden") return b.items.forEach(([t, estado, m], i) => {
+      const n = (b.desde || 1) + i;
+      doc.font("S").fontSize(10.5); const h = doc.heightOfString(t, { width: ANCHO - 200, lineGap: 2 }) + 14;
+      espacio(h);
+      const yy = doc.y;
+      doc.font("B").fontSize(10).fillColor(C.teal).text(String(n).padStart(2, "0"), M, yy + 7, { lineBreak: false });
+      casilla(M + 26, yy + 7);
+      doc.font("S").fontSize(10.5).fillColor(C.navy).text(t, M + 46, yy + 6, { width: ANCHO - 200, lineGap: 2 });
+      doc.font("S").fontSize(8.5).fillColor(COLOR_ETQ[m][0]).text(estado, M + ANCHO - 145, yy + 8, { width: 145, align: "right" });
+      doc.rect(M, yy + h, ANCHO, 0.6).fill(C.line);
+      doc.y = yy + h + 2; doc.x = M;
+    });
+    if (b.tipo === "enlaces") return b.items.forEach(([t, url]) => {
+      espacio(32);
+      doc.font("S").fontSize(9.8).fillColor(C.navy).text(t, M, doc.y, { width: ANCHO });
+      doc.font("R").fontSize(8.3).fillColor(C.blue).text(url, M, doc.y + 1, { width: ANCHO, link: url, underline: false });
+      doc.y += 6;
+    });
+    if (b.tipo === "firma") {
+      espacio(80); doc.moveDown(2.4);
+      const yy = doc.y, mitad = ANCHO / 2 - 12;
+      doc.rect(M, yy, mitad, 0.8).fill(C.navy); doc.rect(M + mitad + 24, yy, mitad, 0.8).fill(C.navy);
+      doc.font("R").fontSize(9).fillColor(C.muted).text(b.items[0], M, yy + 6).text(b.items[1], M + mitad + 24, yy + 6);
+      doc.y = yy + 26; doc.x = M;
+    }
+  };
+
+  // Guía inicial y portada de la Parte 1
+  cp.guia.forEach(bloque);
+  const partes = PARTES(cp);
+  portadilla(partes[0]);
 
   for (const s of secciones(d)) {
     if (s.id === "declaracion" || s.id === "situacion") espacio(190); // título y contenido siempre juntos
@@ -316,6 +487,11 @@ function pdf(datos) {
     }
   }
 
+  // Parte 2, Parte 3 e índice final
+  portadilla(partes[1]); cp.papeles.forEach(bloque);
+  portadilla(partes[2]); cp.plantillas.forEach(bloque);
+  doc.addPage(); cp.indice.forEach(bloque);
+
   // Cabecera y pie en las páginas interiores
   const rango = doc.bufferedPageRange();
   for (let i = 1; i < rango.count; i++) {
@@ -339,9 +515,10 @@ function pdf(datos) {
 }
 
 /* =================================================================== WORD */
-async function word(datos) {
+async function word(datos, op = {}) {
   const D = require("docx");
   const d = normalizar(datos);
+  const cp = carpeta(d, op);
   const hex = c => c.replace("#", "");
   const FUENTE = "Arial";
   const t = (text, o = {}) => new D.TextRun({ text, font: FUENTE, size: (o.s || 10.5) * 2, bold: !!o.b, color: hex(o.c || C.navy), characterSpacing: o.sp });
@@ -349,19 +526,21 @@ async function word(datos) {
   const vin = (s) => new D.Paragraph({ children: [t(s)], bullet: { level: 0 }, spacing: { after: 60, line: 280, lineRule: D.LineRuleType.AUTO } });
   const borde = { style: D.BorderStyle.SINGLE, size: 4, color: hex(C.line) };
   const sinBorde = { style: D.BorderStyle.NONE, size: 0, color: "FFFFFF" };
-  const tabla = (cab, filas, prop) => new D.Table({
+  const tabla = (cab, filas, prop, alto = 0) => new D.Table({
     width: { size: 100, type: D.WidthType.PERCENTAGE },
     columnWidths: prop.map(x => Math.round(x * 9000)),
     borders: { top: sinBorde, left: sinBorde, right: sinBorde, bottom: borde, insideHorizontal: borde, insideVertical: sinBorde },
     rows: [cab, ...filas].map((f, ri) => new D.TableRow({
-      tableHeader: ri === 0,
+      tableHeader: ri === 0, cantSplit: true,
+      height: alto && ri ? { value: alto * 20, rule: D.HeightRule.ATLEAST } : undefined,
       children: f.map((c, i) => {
         const o = typeof c === "object" ? c : { t: c };
         return new D.TableCell({
           width: { size: Math.round(prop[i] * 100), type: D.WidthType.PERCENTAGE },
           shading: ri === 0 ? { type: D.ShadingType.CLEAR, color: "auto", fill: hex(C.fondo) } : undefined,
           margins: { top: 90, bottom: 90, left: 110, right: 110 },
-          children: [p(t(o.t || "", { s: ri === 0 ? 8.5 : 9.8, b: ri === 0 || o.b, c: ri === 0 ? C.muted : o.c }), { after: 0 })]
+          children: String(o.t || "").split("\n").map(linea => p(t(linea, { s: ri === 0 ? 8.5 : 9.8, b: ri === 0 || o.b || o.f === "S", c: ri === 0 ? C.muted : o.c }), { after: 0 }))
+            .concat(o.sub ? [p(t(o.sub, { s: 8.5, c: C.muted }), { after: 0, before: 40 })] : [])
         });
       })
     }))
@@ -398,6 +577,77 @@ async function word(datos) {
     }));
   };
   const subt = s => cuerpo.push(p(t(s.toUpperCase(), { s: 9, b: true, c: C.tealOscuro, sp: 16 }), { before: 140, after: 60, keepNext: true }));
+
+  /* ----- Bloques de la carpeta ----- */
+  const conFondo = (m, runs, o = {}) => new D.Paragraph({ children: runs, shading: { type: D.ShadingType.CLEAR, color: "auto", fill: hex(COLOR_ETQ[m][1]) }, spacing: { after: o.after ?? 60, before: o.before ?? 0 }, indent: { left: 120, right: 120 } });
+  const etiquetaW = m => new D.Paragraph({ children: [new D.TextRun({ text: " " + cp.ETQ[m] + " ", font: FUENTE, size: 15, bold: true, color: hex(COLOR_ETQ[m][0]), characterSpacing: 10, shading: { type: D.ShadingType.CLEAR, color: "auto", fill: hex(COLOR_ETQ[m][1]) } })], spacing: { after: 160 } });
+  const portadillaW = parte => [
+    new D.Paragraph({ children: [t("PARTE " + parte.n, { s: 10, b: true, c: C.tealOscuro, sp: 40 })], pageBreakBefore: true, spacing: { before: 2600, after: 200 }, border: { left: { style: D.BorderStyle.SINGLE, size: 36, color: hex(C.blue), space: 12 } } }),
+    new D.Paragraph({ children: [t(parte.titulo, { s: 32, b: true })], spacing: { after: 240, line: 250, lineRule: D.LineRuleType.AUTO }, border: { left: { style: D.BorderStyle.SINGLE, size: 36, color: hex(C.blue), space: 12 } } }),
+    new D.Paragraph({ children: [t(parte.sub, { s: 12.5, c: C.muted })], spacing: { after: 300 }, border: { left: { style: D.BorderStyle.SINGLE, size: 36, color: hex(C.blue), space: 12 } } }),
+    etiquetaW(parte.m),
+    new D.Paragraph({ children: [], pageBreakBefore: true, spacing: { after: 0 } })
+  ];
+  const caja = "☐  ";
+  const bloqueW = b => {
+    const out = [];
+    if (b.tipo === "h") out.push(new D.Paragraph({ children: [t(b.t, { s: 16, b: true })], heading: D.HeadingLevel.HEADING_1, keepNext: true, border: { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: hex(C.line), space: 4 } }, spacing: { before: 300, after: 160 } }));
+    if (b.tipo === "h2") out.push(p(t(b.t.toUpperCase(), { s: 9, b: true, c: C.tealOscuro, sp: 16 }), { before: 220, after: 80, keepNext: true }));
+    if (b.tipo === "salto") out.push(new D.Paragraph({ children: [], pageBreakBefore: true, spacing: { after: 0 } }));
+    if (b.tipo === "etiqueta") out.push(etiquetaW(b.m));
+    if (b.tipo === "p") out.push(p(t(b.t, { s: b.s || 10.5 })));
+    if (b.tipo === "nota") out.push(p(t(b.t, { s: 9, c: b.f ? C.navy : C.muted, b: !!b.f }), { before: 80 }));
+    if (b.tipo === "lista") b.items.forEach(x => out.push(vin(x)));
+    if (b.tipo === "tabla") out.push(tabla(b.cab, b.filas, b.prop, b.alto || 0), p(t(""), { after: 60 }));
+    if (b.tipo === "dos") out.push(new D.Table({
+      width: { size: 100, type: D.WidthType.PERCENTAGE }, columnWidths: [4500, 4500],
+      borders: { top: sinBorde, left: sinBorde, right: sinBorde, bottom: sinBorde, insideHorizontal: sinBorde, insideVertical: { style: D.BorderStyle.SINGLE, size: 40, color: "FFFFFF" } },
+      rows: [new D.TableRow({ children: [b.izq, b.der].map(lado => new D.TableCell({
+        width: { size: 50, type: D.WidthType.PERCENTAGE },
+        shading: { type: D.ShadingType.CLEAR, color: "auto", fill: hex(COLOR_ETQ[lado.marca][1]) },
+        margins: { top: 160, bottom: 160, left: 180, right: 180 },
+        children: [p(t(lado.titulo, { s: 11.5, b: true, c: COLOR_ETQ[lado.marca][0] }), { after: 120 }), ...lado.items.map(x => p([t("•  ", { b: true, c: COLOR_ETQ[lado.marca][0] }), t(x, { s: 9.8 })], { after: 80 }))]
+      })) })]
+    }));
+    if (b.tipo === "leyenda") b.items.forEach(([m, x]) => out.push(p([new D.TextRun({ text: " " + cp.ETQ[m] + " ", font: FUENTE, size: 15, bold: true, color: hex(COLOR_ETQ[m][0]), shading: { type: D.ShadingType.CLEAR, color: "auto", fill: hex(COLOR_ETQ[m][1]) } }), t("   " + x, { s: 9.5 })], { after: 100 })));
+    if (b.tipo === "pasos") b.items.forEach(([x, dd], i) => {
+      out.push(p([t(String(i + 1) + "   ", { s: 11, b: true, c: C.blue }), t(x, { s: 10.8, b: true })], { after: 20, keepNext: true }));
+      out.push(p(t(dd, { s: b.chico ? 9.3 : 10, c: "#3a4060" }), { indent: 360, after: 140 }));
+    });
+    if (b.tipo === "instr") {
+      out.push(conFondo("curo", [t("QUÉ HACER CON ESTA HOJA", { s: 9, b: true, c: C.tealOscuro, sp: 16 })], { before: 60, after: 0 }));
+      b.items.forEach((x, i) => out.push(conFondo("curo", [t((i + 1) + ".  ", { s: 9.5, b: true, c: C.tealOscuro }), t(x, { s: 9.5 })], { after: i === b.items.length - 1 ? 200 : 0 })));
+    }
+    if (b.tipo === "campos") out.push(new D.Table({
+      width: { size: 100, type: D.WidthType.PERCENTAGE }, columnWidths: [2700, 6300],
+      borders: { top: b.grupo ? borde : sinBorde, left: b.grupo ? borde : sinBorde, right: b.grupo ? borde : sinBorde, bottom: b.grupo ? borde : sinBorde, insideHorizontal: sinBorde, insideVertical: sinBorde },
+      rows: b.items.map(([l, v, hint]) => new D.TableRow({ cantSplit: true, children: [
+        new D.TableCell({ width: { size: 30, type: D.WidthType.PERCENTAGE }, margins: { top: 80, bottom: 80, left: 100, right: 100 }, children: [p(t(l, { s: 9, c: C.muted }), { after: 0 })] }),
+        new D.TableCell({ width: { size: 70, type: D.WidthType.PERCENTAGE }, margins: { top: 80, bottom: 80, left: 100, right: 100 },
+          borders: v ? undefined : { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: "B9BFD3" }, top: sinBorde, left: sinBorde, right: sinBorde },
+          children: v ? [p(t(v, { s: 10, b: true }), { after: 0 })] : [p(t(hint || " ", { s: 7.8, c: "#9aa0b8" }), { after: /actividades|lo que hac|funciones/i.test(l) ? 900 : 120 })] })
+      ] }))
+    }), p(t(""), { after: 80 }));
+    if (b.tipo === "checks") b.items.forEach(([x]) => out.push(p([t(caja, { s: 12, c: C.muted }), t(x)], { after: 80 })));
+    if (b.tipo === "orden") b.items.forEach(([x, estado, m], i) => out.push(new D.Paragraph({
+      children: [t(String((b.desde || 1) + i).padStart(2, "0") + "   ", { b: true, c: C.teal }), t(caja, { s: 12, c: C.muted }), t(x, { b: true }), new D.TextRun({ children: [new D.Tab(), estado], font: FUENTE, size: 17, bold: true, color: hex(COLOR_ETQ[m][0]) })],
+      tabStops: [{ type: D.TabStopType.RIGHT, position: D.TabStopPosition.MAX }],
+      border: { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: hex(C.line), space: 6 } }, spacing: { after: 140 }
+    })));
+    if (b.tipo === "enlaces") b.items.forEach(([x, url]) => {
+      out.push(p(t(x, { s: 9.8, b: true }), { after: 0, keepNext: true }));
+      out.push(new D.Paragraph({ children: [new D.ExternalHyperlink({ link: url, children: [new D.TextRun({ text: url, font: FUENTE, size: 16, color: hex(C.blue) })] })], spacing: { after: 120 } }));
+    });
+    if (b.tipo === "firma") out.push(p(t(""), { after: 700 }), new D.Table({
+      width: { size: 100, type: D.WidthType.PERCENTAGE },
+      borders: { top: { style: D.BorderStyle.SINGLE, size: 6, color: hex(C.navy) }, left: sinBorde, right: sinBorde, bottom: sinBorde, insideHorizontal: sinBorde, insideVertical: { style: D.BorderStyle.SINGLE, size: 48, color: "FFFFFF" } },
+      rows: [new D.TableRow({ children: b.items.map(x => new D.TableCell({ width: { size: 50, type: D.WidthType.PERCENTAGE }, children: [p(t(x, { s: 9, c: C.muted }), { after: 0, before: 60 })] })) })]
+    }));
+    return out;
+  };
+  const partesW = PARTES(cp);
+  cp.guia.forEach(b => cuerpo.push(...bloqueW(b)));
+  cuerpo.push(...portadillaW(partesW[0]));
 
   for (const s of secciones(d)) {
     titulo(s.titulo);
@@ -456,6 +706,9 @@ async function word(datos) {
       }));
     }
   }
+  cuerpo.push(...portadillaW(partesW[1])); cp.papeles.forEach(b => cuerpo.push(...bloqueW(b)));
+  cuerpo.push(...portadillaW(partesW[2])); cp.plantillas.forEach(b => cuerpo.push(...bloqueW(b)));
+  cuerpo.push(...bloqueW({ tipo: "salto" })); cp.indice.forEach(b => cuerpo.push(...bloqueW(b)));
 
   const doc = new D.Document({
     creator: "CURO Oficio · CURO Group",
