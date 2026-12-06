@@ -57,6 +57,9 @@ html.embebido .brand{display:none}
 html.embebido header{justify-content:flex-end}
 html.embebido .pie{display:none}
 .pie{font-size:11px;color:var(--muted);text-align:center;padding:6px}
+#nota{font-size:11.5px;line-height:1.45;color:var(--muted);text-align:center;padding:6px 14px 8px;background:#fff}
+#nota button{border:0;background:none;padding:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
+#notaLarga{margin-top:4px}
 /* ---------- Planes (misma línea que los planes y la Tienda CURO) ---------- */
 #planes{position:fixed;inset:0;z-index:50;background:#f6f8fb;overflow-y:auto;display:none}
 #planes.ver{display:block}
@@ -95,11 +98,12 @@ html.embebido .pie{display:none}
 .resumen .dossier{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .resumen .dossier p{color:var(--muted);font-size:14px}
 /* ---------- Cuenta CURO ---------- */
-#cuenta{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 12px 8px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:13.5px;color:var(--navy)}
+#cuenta{display:none;align-items:center;gap:10px;margin:0 12px 6px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:13.5px;color:var(--navy)}
 #cuenta.ver{display:flex}
-#cuenta .txt{flex:1;min-width:180px;line-height:1.4}
+#cuenta .txt{flex:1;line-height:1.3}
 #cuenta .estado{color:var(--muted)}
-#cuenta .btn{padding:7px 12px;font-size:13px}
+#cuenta .btn{padding:6px 12px;font-size:13px}
+#cuenta .estado{font-size:12.5px}
 </style>
 </head>
 <body>
@@ -125,6 +129,7 @@ html.embebido .pie{display:none}
     <textarea id="texto" rows="1" placeholder="Toca el micrófono y habla, o escribe aquí"></textarea>
     <button class="btn primary enviar" id="bEnviar">Enviar</button>
   </footer>
+  <div id="nota"><span>CURO Oficio te ayuda a preparar el trámite; no es un organismo oficial. No compartas números de documentos ni datos de salud.</span> <button type="button" id="bNota">Más información</button><div id="notaLarga" class="oculto">La acreditación la da siempre la administración de tu comunidad autónoma. Tus respuestas las procesa un servicio de inteligencia artificial. Si entras con tu cuenta CURO, guardamos la conversación para que sigas otro día; «Empezar de nuevo» la borra.</div></div>
   <div class="pie">© 2026 CURO Group · Todos los derechos reservados</div>
 </div>
 <section id="planes" aria-label="Planes de CURO Oficio"></section>
@@ -436,8 +441,9 @@ async function enviar(){
 }
 $("bEnviar").onclick = enviar;
 
-const SALUDO = "¡Hola! Soy el asistente de CURO Oficio. Te voy a hacer unas preguntas para ver si puedes pedir que te reconozcan de forma oficial tu experiencia de trabajo, y después para conocer bien lo que haces. Puedes responder hablando, con el micrófono, o escribiendo. Para empezar: ¿a qué te dedicas?";
-function pintarAviso(){
+const SALUDO = "¡Hola! Soy CURO Oficio. Te ayudo a preparar la acreditación oficial de tu experiencia de trabajo. Puedes responder hablando o escribiendo. Para empezar: ¿a qué te dedicas?";
+function pintarAviso(){ /* El aviso ahora está fijo abajo, debajo de la barra para escribir. */ }
+function avisoLargo(){
   const d = document.createElement("div"); d.className = "aviso";
   d.innerHTML = "<b>Importante:</b> CURO Oficio te ayuda a <b>preparar</b> el trámite. No es un organismo oficial: la acreditación la da siempre la administración de tu comunidad autónoma. Tus respuestas las procesa un servicio de inteligencia artificial; no compartas números de documentos ni datos de salud. Si entras con tu cuenta CURO, guardamos la conversación para que sigas otro día; «Empezar de nuevo» la borra.";
   $("chat").appendChild(d);
@@ -461,6 +467,7 @@ $("bVoz").onclick = () => {
 };
 $("bGenero").onclick = () => { elegirGenero(S.genero === "mujer" ? "hombre" : "mujer"); if(S.voz){ desbloquearAudio(); hablar("Hola, ahora te hablo con esta voz."); } };
 
+$("bNota").onclick = () => { const l = $("notaLarga"); l.classList.toggle("oculto"); $("bNota").textContent = l.classList.contains("oculto") ? "Más información" : "Menos"; };
 $("bNuevo").onclick = () => {
   if(!confirmarNuevo()) return;
   callar(); empezarConversacion(); if(S.voz) hablar(SALUDO);
@@ -623,12 +630,12 @@ function pintarCuenta(){
   c.innerHTML = ""; c.classList.add("ver");
   const t = document.createElement("div"); t.className = "txt";
   if(CUENTA.sesion){
-    t.innerHTML = "💾 Tu avance se guarda en tu cuenta CURO. <span class='estado'></span>";
+    t.innerHTML = "💾 <span class='estado'>Tu avance se guarda en tu cuenta</span>";
     c.appendChild(t);
   } else {
-    t.textContent = "💾 Entra con tu cuenta CURO para guardar tu avance y seguir otro día.";
+    t.textContent = "💾 Entra para guardar tu avance.";
     c.appendChild(t);
-    [["Entrar","entrar",true],["Crear cuenta","crear",false]].forEach(([l,f,pri]) => {
+    [["Entrar","entrar",true]].forEach(([l,f,pri]) => {
       const b = document.createElement("button"); b.className = "btn" + (pri ? " primary" : ""); b.textContent = l;
       b.onclick = () => { try{ p[f](); }catch(e){} esperarSesion(); }; c.appendChild(b);
     });
