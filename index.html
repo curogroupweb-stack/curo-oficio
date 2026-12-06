@@ -99,11 +99,15 @@ html.embebido .pie{display:none}
 .resumen .dossier p{color:var(--muted);font-size:14px}
 /* ---------- Lola ---------- */
 .agente{display:flex;align-items:center;gap:12px;margin:14px 0 6px;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:16px}
-.agente img{width:84px;height:84px;object-fit:contain;flex:none}
-.agente .ag-n{display:block;font-size:18px;color:var(--navy)}
-.agente .ag-v{display:block;font-size:13px;color:var(--muted);line-height:1.4;margin-top:2px}
+.agente video{width:110px;height:110px;object-fit:contain;flex:none;border-radius:12px;background:#f4f4f4}
+.agente .ag-txt b{display:block;font-size:16px;color:var(--navy);line-height:1.3}
+.agente .ag-txt span{display:block;font-size:13.5px;color:var(--muted);margin-top:4px}
+.ag-elegir{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.ag-elegir button{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px 4px 4px;font:inherit;font-weight:700;color:var(--navy);cursor:pointer}
+.ag-elegir button img{width:40px;height:40px;border-radius:50%}
+.ag-elegir button.on{border-color:var(--teal);background:#eaf8f7;box-shadow:0 0 0 2px rgba(92,201,196,.25)}
 .fila-ia{display:flex;gap:8px;align-items:flex-start}
-.fila-ia .cara{width:34px;height:34px;border-radius:50%;flex:none;margin-top:12px;background:#eaf8f7}
+.fila-ia .cara{width:36px;height:36px;border-radius:50%;flex:none;margin-top:10px;background:#eaf8f7;border:2px solid #fff;box-shadow:0 1px 4px rgba(18,26,58,.12)}
 .frases{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px 42px}
 .frase{border:1px solid var(--teal);background:#fff;color:var(--navy);border-radius:999px;padding:8px 13px;font:inherit;font-size:13.5px;cursor:pointer}
 .frase:hover{background:#eaf8f7}
@@ -325,8 +329,9 @@ function elegirGenero(g){
   S.genero = g === "hombre" ? "hombre" : "mujer";
   try{ localStorage.setItem("curoOficioGenero", S.genero); }catch(e){}
   document.querySelectorAll("[data-genero]").forEach(b => b.classList.toggle("on", b.dataset.genero === S.genero));
-  $("bGenero").textContent = S.genero === "hombre" ? "Voz: hombre" : "Voz: mujer";
-  if(typeof AGENTE === "function") document.querySelectorAll(".ag-n").forEach(e => e.textContent = AGENTE());
+  $("bGenero").textContent = S.genero === "hombre" ? "Hablar con Lola" : "Hablar con Leo";
+  document.querySelectorAll("[data-elegir]").forEach(b => b.classList.toggle("on", b.dataset.elegir === S.genero));
+  if(typeof CARA === "function") document.querySelectorAll(".fila-ia .cara").forEach(e => e.src = CARA());
 }
 
 /* ---------- Voz: grabar y pasar a texto (funciona también en iPhone) ---------- */
@@ -410,7 +415,7 @@ function pintarMensaje(m){
   const b = document.createElement("button"); b.className="oir"; b.textContent="🔊 Escuchar";
   b.onclick = () => hablar(m.content); d.appendChild(b);
   const fila = document.createElement("div"); fila.className = "fila-ia";
-  const a = document.createElement("img"); a.className = "cara"; a.src = "agente/lola-cara.png"; a.alt = ""; a.width = 34; a.height = 34;
+  const a = document.createElement("img"); a.className = "cara"; a.src = CARA(); a.alt = ""; a.width = 34; a.height = 34;
   fila.appendChild(a); fila.appendChild(d);
   $("chat").appendChild(fila); bajar();
 }
@@ -465,10 +470,29 @@ $("bEnviar").onclick = enviar;
 const AGENTE = () => S.genero === "hombre" ? "Leo" : "Lola";
 const saludo = () => `¡Hola! Soy ${AGENTE()}, de CURO Oficio. Te ayudo a preparar la acreditación oficial de tu experiencia de trabajo. Puedes responder hablando o escribiendo. Para empezar: ¿a qué te dedicas?`;
 const FRASES_INICIO = ["Trabajo cuidando personas mayores", "Limpio casas desde hace años", "¿Puedo acreditar mi experiencia?"];
+const CARA = () => S.genero === "hombre" ? "agente/leo-persona-cara.png" : "agente/lola-persona-cara.png";
+// Bienvenida: la hormiga de CURO Oficio saluda y la persona elige con quién hablar (Lola o Leo).
 function tarjetaAgente(){
   const d = document.createElement("div"); d.className = "agente";
-  d.innerHTML = `<img src="agente/lola-saluda.png" alt="${AGENTE()}, la hormiga de CURO Oficio, saludando" width="96" height="96"><div><b class="ag-n">${AGENTE()}</b><span class="ag-v">Paciente y clara · Tu ayudante para acreditar tu experiencia de trabajo</span></div>`;
+  d.innerHTML = `<video src="agente/hormiga-saluda.mp4" poster="agente/hormiga-poster.jpg" autoplay muted loop playsinline webkit-playsinline aria-label="La hormiga de CURO Oficio saluda"></video>
+  <div class="ag-txt"><b>¡Te doy la bienvenida a CURO Oficio!</b><span>¿Con quién quieres hablar?</span>
+  <div class="ag-elegir">
+    <button type="button" data-elegir="mujer"><img src="agente/lola-persona-cara.png" alt="" width="40" height="40">Lola</button>
+    <button type="button" data-elegir="hombre"><img src="agente/leo-persona-cara.png" alt="" width="40" height="40">Leo</button>
+  </div></div>`;
+  d.querySelectorAll("[data-elegir]").forEach(b => {
+    b.classList.toggle("on", b.dataset.elegir === S.genero);
+    b.onclick = () => cambiarAgente(b.dataset.elegir);
+  });
   return d;
+}
+function cambiarAgente(g){
+  if(g === S.genero) return;
+  desbloquearAudio(); callar();
+  elegirGenero(g);
+  // Si todavía no empezó a hablar, el saludo pasa a ser del agente elegido.
+  if(!S.mensajes.some(m => m.role === "user")){ empezarConversacion(); if(S.voz) hablar(saludo()); }
+  else if(S.voz) hablar(`Hola, soy ${AGENTE()}. Sigo yo desde aquí.`);
 }
 function frasesInicio(){
   const c = document.createElement("div"); c.className = "frases"; c.id = "frases";
@@ -504,7 +528,7 @@ $("bVoz").onclick = () => {
   $("bVoz").textContent = S.voz ? "🔊 Voz" : "🔈 Voz apagada";
   if(!S.voz) callar();
 };
-$("bGenero").onclick = () => { elegirGenero(S.genero === "mujer" ? "hombre" : "mujer"); if(S.voz){ desbloquearAudio(); hablar(`Hola, soy ${AGENTE()}. Ahora te hablo con esta voz.`); } };
+$("bGenero").onclick = () => cambiarAgente(S.genero === "mujer" ? "hombre" : "mujer");
 
 $("bNota").onclick = () => { const l = $("notaLarga"); l.classList.toggle("oculto"); $("bNota").textContent = l.classList.contains("oculto") ? "Más información" : "Menos"; };
 $("bNuevo").onclick = () => {
