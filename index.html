@@ -149,6 +149,16 @@ html.embebido .pie{display:none}
 #cuenta .quien{display:block;font-size:11.5px;color:var(--muted)}
 .ver-como{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 10px;font-size:13px;color:var(--muted,#6a7090)}
 .ver-como .btn.sel{border-color:#2f5ae8;color:#2f5ae8;font-weight:600;background:#eef2fd}
+/* Ventana "Escríbenos": funciona aunque la persona no tenga un programa de correo configurado. */
+#contactoV{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(18,26,58,.45);padding:16px}
+#contactoV.oculto{display:none}
+#contactoV .cv{background:#fff;border-radius:18px;max-width:380px;width:100%;padding:22px;box-shadow:0 18px 50px rgba(18,26,58,.25);color:var(--txt);font-size:15px}
+#contactoV h3{margin:0 0 6px;font-size:19px}
+#contactoV p{margin:0 0 14px;color:var(--muted);line-height:1.45}
+#contactoV .dir{display:block;font-weight:700;color:var(--navy);font-size:17px;margin-bottom:14px;word-break:break-all}
+#contactoV a.cb,#contactoV button.cb{display:block;width:100%;box-sizing:border-box;text-align:center;margin:0 0 9px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--navy);font:600 15px inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+#contactoV .cb.prin{background:var(--grad2);color:#fff;border:0}
+#contactoV .cerrar{background:none;border:0;color:var(--muted);font:600 14px inherit;font-family:inherit;width:100%;padding:8px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1000,6 +1010,47 @@ guardar = function(){ guardarLocal(); guardarEnCuenta(); };
   pintarCuenta();
   const s = await leerSesion();
   if(s) await conectarCuenta(s); else esperarSesion();
+})();
+</script>
+<div id="contactoV" class="oculto" role="dialog" aria-modal="true" aria-labelledby="contactoT"><div class="cv">
+<h3 id="contactoT">Escríbenos</h3>
+<p>Cuéntanos tu duda y te responderemos lo antes posible. Elige cómo quieres escribirnos:</p>
+<span class="dir">hola@curogroup.net</span>
+<a class="cb prin" id="cvGmail" target="_blank" rel="noopener">Escribir con Gmail</a>
+<a class="cb" id="cvOutlook" target="_blank" rel="noopener">Escribir con Outlook o Hotmail</a>
+<a class="cb" id="cvApp" target="_top">Abrir mi programa de correo</a>
+<button type="button" class="cb" id="cvCopiar">Copiar la dirección</button>
+<button type="button" class="cerrar" id="cvCerrar">Cerrar</button>
+</div></div>
+<script>
+(function(){
+  var V=document.getElementById("contactoV"), DIR="hola@curogroup.net";
+  function abrir(asunto){
+    var a=encodeURIComponent(asunto||"Consulta sobre CURO Oficio");
+    document.getElementById("cvGmail").href="https://mail.google.com/mail/?view=cm&fs=1&to="+DIR+"&su="+a;
+    document.getElementById("cvOutlook").href="https://outlook.live.com/mail/0/deeplink/compose?to="+DIR+"&subject="+a;
+    document.getElementById("cvApp").href="mailto:"+DIR+"?subject="+a;
+    document.getElementById("cvCopiar").textContent="Copiar la dirección";
+    V.classList.remove("oculto");
+  }
+  function cerrar(){ V.classList.add("oculto"); }
+  window.curoOficioContacto=abrir;
+  document.addEventListener("click",function(e){
+    var l=e.target.closest&&e.target.closest('a[href^="mailto:hola@curogroup.net"]');
+    if(!l||V.contains(l)) return;
+    e.preventDefault();
+    var m=l.getAttribute("href").match(/subject=([^&]*)/);
+    abrir(m?decodeURIComponent(m[1]):"");
+  },true);
+  document.getElementById("cvCerrar").onclick=cerrar;
+  V.addEventListener("click",function(e){ if(e.target===V) cerrar(); });
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape") cerrar(); });
+  document.getElementById("cvCopiar").onclick=function(){
+    var b=this;
+    function ok(){ b.textContent="¡Dirección copiada!"; }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(DIR).then(ok,function(){ prompt("Copia esta dirección:",DIR); }); }
+    else prompt("Copia esta dirección:",DIR);
+  };
 })();
 </script>
 </body>
