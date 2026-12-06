@@ -7,6 +7,20 @@ const { chat } = require("./_groq.js");
 const { pdf, word, normalizar } = require("./_dossier.js");
 const biblioteca = require("./_biblioteca.js");
 
+// Planes de pago de CURO Oficio (fichas en la Tienda CURO). El dossier es para quien tiene Dossier o Completo.
+const PLANES_DOSSIER = ["3ab829b3-83e3-4c92-8382-24540e1d9151", "af0578b1-3983-4e08-a1c8-edb6431014d0"];
+const SITIO = process.env.CURO_SITE_URL || "https://curogroup.net";
+async function tienePlan(req){
+  const h = req.headers["authorization"] || "";
+  if(!/^Bearer\s+\S+/.test(h)) return false;
+  try{
+    const r = await fetch(SITIO + "/api/my-entitlements", { headers: { Authorization: h } });
+    if(!r.ok) return false;
+    const d = await r.json();
+    return (d.items || []).some(x => x && x.content && PLANES_DOSSIER.includes(x.content.id));
+  }catch(e){ console.error("No se pudo comprobar el plan:", e.message); return false; }
+}
+
 const EXTRA_OFICIO = (oficio) => `
 
 ESTE OFICIO ESTÁ EN NUESTRA BIBLIOTECA (catálogo oficial del INCUAL). Agregá al JSON estos dos campos:
@@ -66,6 +80,7 @@ module.exports = async (req, res) => {
   let cuerpo = req.body;
   if (typeof cuerpo === "string") { try { cuerpo = JSON.parse(cuerpo); } catch { cuerpo = {}; } }
   cuerpo = cuerpo || {};
+  if(!(await tienePlan(req))){ res.status(402).json({ error: "El dossier está en los planes Dossier y Completo. Entra con tu cuenta CURO y elige un plan." }); return; }
 
   // Paso B: armar el archivo
   if (cuerpo.datos) {

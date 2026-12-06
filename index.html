@@ -92,6 +92,11 @@ html.embebido .pie{display:none}
 #planes .pl-btn.sec{background:#eef3f6;color:#39566c}
 #planes .pl-btn:disabled{opacity:.6;cursor:default}
 #planes .pl-org{max-width:760px;margin:18px auto 0;background:#fff;border:1px solid #dbe7ef;border-radius:14px;padding:14px 16px;font-size:13.5px;line-height:1.5;color:#3d5168}
+#planes .pl-consent{display:flex;gap:10px;align-items:flex-start;max-width:760px;margin:0 auto 16px;padding:12px;border:1px solid #dbe7ef;border-radius:12px;background:#fff;font-size:13px;line-height:1.45;color:#3d5168}
+#planes .pl-consent input{width:18px;height:18px;flex:none;margin-top:1px;accent-color:var(--blue)}
+#planes .pl-consent a{color:var(--blue)}
+#planes .pl-consent.err{border-color:#e5484d;background:#fdecec}
+#planes .pl-msg a{color:var(--blue)}
 #planes .pl-msg{text-align:center;margin-top:12px;font-weight:700;color:#3d5168;font-size:13.5px;min-height:18px}
 #planes .pl-pie{max-width:760px;margin:14px auto 0;text-align:center;font-size:12px;color:#6a7f90;line-height:1.55}
 @media (max-width:820px){#planes .pl-grid{grid-template-columns:1fr}#planes .pl-hero h1{font-size:24px}}
@@ -648,8 +653,17 @@ const PLANES = [
     items:[["Todo lo del plan Dossier"],["Ensayo de la entrevista con el evaluador",1],["Ensayo de entrevista con una empresa",1],["Currículum en PDF y en Word",1],["Empresas de tu oficio cerca de tu casa",1]] }
 ];
 const euros = n => n.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
-const modoPrueba = (() => { try{ if(/[?&]prueba=1/.test(location.search)) localStorage.setItem("curoOficioPrueba","1"); return localStorage.getItem("curoOficioPrueba")==="1"; }catch(e){ return /[?&]prueba=1/.test(location.search); } })();
-function tienePlan(id){ return modoPrueba; } // Se conectará con el pago (Stripe) y la cuenta CURO.
+/* Planes de pago: fichas de la Tienda CURO (Stripe). La cuenta CURO dice qué planes tiene la persona. */
+const PLAN_IDS = { dossier: "3ab829b3-83e3-4c92-8382-24540e1d9151", completo: "af0578b1-3983-4e08-a1c8-edb6431014d0" };
+S.planes = [];
+function tienePlan(id){
+  if(id === "completo") return S.planes.includes(PLAN_IDS.completo);
+  return S.planes.includes(PLAN_IDS.dossier) || S.planes.includes(PLAN_IDS.completo);
+}
+async function cargarPlanes(){
+  const p = puente(); if(!p || !p.planes) return;
+  try{ S.planes = await p.planes(); }catch(e){ registrar("planes-leer", e); }
+}
 
 function abrirPlanes(motivo){
   const x = $("planes");
@@ -660,13 +674,15 @@ function abrirPlanes(motivo){
       <div class="pl-desglose"><div><span>Precio sin IVA</span><span>${euros(base)}</span></div><div><span>IVA (21 %)</span><span>${euros(iva)}</span></div><div class="tot"><span>Total</span><span>${euros(p.precio)}</span></div></div>`
       : `<div class="pl-precio">0 €</div><div class="pl-nota">Para siempre</div>`;
     const btn = p.precio===0 ? `<button class="pl-btn sec" disabled>Es el que estás usando</button>`
-      : `<button class="pl-btn pri" data-plan="${p.id}">Elegir ${p.nombre}</button>`;
+      : tienePlan(p.id) ? `<button class="pl-btn sec" data-plan="${p.id}">✓ Ya lo tienes · Ir al dossier</button>`
+      : `<button class="pl-btn pri" data-plan="${p.id}">Pagar ${p.precio} € · ${p.nombre}</button>`;
     const lis = p.items.map(i => `<li${i[1]?' class="pronto"':''}>${i[0]}${i[1]?' (muy pronto)':''}</li>`).join("");
     return `<article class="pl-card${p.destacado?' feat':''}"><span class="pl-tag">${p.tag}</span><h3>${p.nombre}</h3>${precio}<ul>${lis}</ul>${btn}</article>`;
   }).join("");
   x.innerHTML = `<div class="pl-head"><b>CURO Oficio · Planes</b><button class="pl-x" aria-label="Cerrar">×</button></div>
   <div class="pl-wrap"><div class="pl-hero"><span class="pl-tag">ELIGE TU PLAN</span><h1>Prepara tu acreditación sin perderte</h1>
   <p>${motivo || "Empieza gratis. Cuando tengas todo hablado, llévate tu dossier listo para presentar."} Los precios incluyen IVA.</p></div>
+  <label class="pl-consent" id="plConsent"><input type="checkbox" id="plConsentCb"><span>He leído y acepto los <a href="/terminos-venta" target="_blank" rel="noopener">Términos de venta</a>. Pido el acceso inmediato a este contenido digital y entiendo que, al recibirlo, pierdo el derecho de desistimiento.</span></label>
   <div class="pl-grid">${tarjetas}</div>
   <div class="pl-msg" id="plMsg"></div>
   <div class="pl-org"><b>¿Eres un sindicato, una ONG, una academia o una empresa?</b> Tenemos precios por grupo para acompañar a varias personas a la vez (IVA aparte). Escríbenos desde curogroup.net.</div>
@@ -675,14 +691,43 @@ function abrirPlanes(motivo){
   x.querySelector(".pl-x").onclick = () => x.classList.remove("ver");
   x.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => elegirPlan(b.dataset.plan));
 }
-function elegirPlan(id){
-  const msg = $("plMsg");
+async function elegirPlan(id){
+  const msg = $("plMsg"), p = puente();
+  msg.innerHTML = "";
   if(tienePlan(id)){ $("planes").classList.remove("ver"); ofrecerDossier(); return; }
-  msg.textContent = "El pago con tarjeta se activa muy pronto. Mientras tanto, puedes seguir con la entrevista gratis.";
+  if(!p){ msg.innerHTML = 'Para comprar, entra en CURO Oficio desde <a href="https://curogroup.net/#curo-oficio" target="_top">curogroup.net</a>.'; return; }
+  const s = await leerSesion();
+  if(!s){
+    msg.textContent = "Para comprar, primero entra con tu cuenta CURO (así el plan queda guardado en tu cuenta). ";
+    const b = document.createElement("button"); b.className = "pl-btn pri"; b.textContent = "Entrar"; b.style.marginLeft = "6px";
+    b.onclick = () => { p.entrar(); esperarSesion(); }; msg.appendChild(b); return;
+  }
+  const cb = $("plConsentCb");
+  if(!cb.checked){ $("plConsent").classList.add("err"); $("plConsent").scrollIntoView({ block: "center", behavior: "smooth" }); msg.textContent = "Para continuar, marca la casilla de los Términos de venta."; return; }
+  const btns = document.querySelectorAll("#planes [data-plan]"); btns.forEach(b => b.disabled = true);
+  msg.textContent = "Te llevamos al pago seguro de Stripe…";
+  try{ await p.comprar(PLAN_IDS[id], true); }
+  catch(e){ msg.textContent = e.message || "No se pudo iniciar el pago. Prueba de nuevo."; btns.forEach(b => b.disabled = false); registrar("planes-pagar", e); }
 }
-$("bPlanes").onclick = () => abrirPlanes();
+// La web de CURO llama a estas funciones: al volver a abrir CURO Oficio y después de un pago confirmado.
+window.curoOficioAlVolver = () => { $("planes").classList.remove("ver"); const c = $("cambioAgente"); if(c) c.remove(); };
+window.curoOficioPagoOk = async () => {
+  await cargarPlanes(); window.curoOficioAlVolver();
+  if(tienePlan("dossier")){
+    const f = document.createElement("div"); f.className = "festejo";
+    f.innerHTML = `<img src="agente/lola-celebra.png" alt="" width="80" height="80"><span><b>¡Pago confirmado!</b> Ya puedes descargar tu dossier en PDF y en Word.</span>`;
+    $("chat").appendChild(f); ofrecerDossier();
+  }
+};
+$("bPlanes").onclick = async () => { await cargarPlanes(); abrirPlanes(); };
+document.addEventListener("change", e => { if(e.target && e.target.id === "plConsentCb") $("plConsent").classList.remove("err"); });
 
 /* ---------- Dossier en PDF y Word ---------- */
+async function cabecerasCuenta(){
+  const h = { "Content-Type": "application/json" };
+  const s = await leerSesion(); if(s) h.Authorization = "Bearer " + s.token;
+  return h;
+}
 let dossierDatos = null, dossierHasta = 0;
 async function bajarDossier(formato, boton){
   if(!tienePlan("dossier")){ abrirPlanes("Tu dossier en PDF y Word está en los planes Dossier y Completo."); return; }
@@ -691,13 +736,13 @@ async function bajarDossier(formato, boton){
   try{
     if(!dossierDatos || dossierHasta !== S.mensajes.length){
       boton.textContent = "Ordenando tu información…";
-      const r = await fetch("api/dossier", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ mensajes: S.mensajes }) });
+      const r = await fetch("api/dossier", { method:"POST", headers: await cabecerasCuenta(), body: JSON.stringify({ mensajes: S.mensajes }) });
       const d = await r.json().catch(()=>({}));
       if(!r.ok || !d.datos) throw new Error(d.error || "No pude armar el dossier. Prueba de nuevo.");
       dossierDatos = d.datos; dossierHasta = S.mensajes.length;
     }
     boton.textContent = "Armando el archivo…";
-    const r = await fetch("api/dossier", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ datos: dossierDatos, formato }) });
+    const r = await fetch("api/dossier", { method:"POST", headers: await cabecerasCuenta(), body: JSON.stringify({ datos: dossierDatos, formato }) });
     if(!r.ok){ const d = await r.json().catch(()=>({})); throw new Error(d.error || "No pude armar el archivo."); }
     const blob = await r.blob();
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -789,6 +834,7 @@ function esperarSesion(){
 const valido = m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string";
 async function conectarCuenta(s){
   CUENTA.sesion = s; CUENTA.cargada = false; pintarCuenta(); estadoCuenta("Buscando tu conversación…");
+  cargarPlanes();
   try{
     const r = await sb("oficio_conversaciones?select=mensajes,genero&user_id=eq." + encodeURIComponent(s.id));
     if(!r.ok) throw new Error("HTTP " + r.status);
