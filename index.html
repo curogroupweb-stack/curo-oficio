@@ -115,6 +115,11 @@ html.embebido .pie{display:none}
 .ag-elegir button video{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px;background:#eef1f6;display:block}
 .ag-elegir button.on{border-color:var(--teal);background:#eaf8f7;box-shadow:0 0 0 3px rgba(92,201,196,.25)}
 .ag-elegir button.on span:after{content:" ✓";color:#13a89e}
+.ag-pais{font-size:13.5px;color:var(--muted);margin:12px 0 6px;text-align:center}
+.paises{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.paises button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font:inherit;font-size:13.5px;color:var(--navy);cursor:pointer}
+.paises button.on{border-color:var(--teal);background:#eaf8f7;font-weight:700}
+#cambioAgente .paises{margin-top:12px}
 #cambioAgente{position:fixed;inset:0;z-index:60;background:rgba(18,26,58,.45);display:flex;align-items:center;justify-content:center;padding:16px}
 #cambioAgente .ca-caja{background:#fff;border-radius:18px;padding:14px 16px 16px;width:100%;max-width:360px;box-shadow:0 20px 50px rgba(18,26,58,.25)}
 #cambioAgente .ca-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -149,6 +154,7 @@ html.embebido .pie{display:none}
     <button class="btn oculto" id="bGenero" title="Elegir entre Lola y Leo">Cambiar agente</button>
     <button class="btn oculto" id="bResumen">Ver resumen</button>
     <button class="btn oculto" id="bNuevo">Empezar de nuevo</button>
+    <button class="btn" id="bPais" title="Elegir el país donde quieres certificar tu experiencia">🇪🇸 España</button>
     <button class="btn" id="bPlanes">Planes</button>
   </header>
 
@@ -484,7 +490,7 @@ function modoChat(){
 
 async function pedir(modo){
   const r = await fetch("api/chat", { method:"POST", headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({ modo, mensajes: S.mensajes, genero: S.genero }) });
+    body: JSON.stringify({ modo, mensajes: S.mensajes, genero: S.genero, pais: S.pais }) });
   const d = await r.json().catch(()=>({}));
   if(!r.ok || !d.respuesta) throw new Error(d.error || "No pude conectar. Prueba de nuevo.");
   return d.respuesta;
@@ -530,11 +536,65 @@ function selectorAgentes(alElegir){
   });
   return c;
 }
+/* ---------- País: el trámite cambia según el país (España y América Latina) ---------- */
+const PAISES = [["ES","🇪🇸","España"],["MX","🇲🇽","México"],["CO","🇨🇴","Colombia"],["CL","🇨🇱","Chile"],["AR","🇦🇷","Argentina"],["PE","🇵🇪","Perú"],["OT","🌎","Otro país"]];
+const datoPais = c => PAISES.find(x => x[0] === c) || PAISES[0];
+S.pais = (() => { try{ return localStorage.getItem("curoOficioPais") || ""; }catch(e){ return ""; } })();
+function pintarPais(){
+  const [c, b, n] = datoPais(S.pais || "ES");
+  $("bPais").textContent = b + " " + n;
+  document.querySelectorAll("[data-pais]").forEach(x => x.classList.toggle("on", x.dataset.pais === c));
+}
+function elegirPais(c, avisar){
+  const antes = S.pais;
+  S.pais = datoPais(c)[0];
+  try{ localStorage.setItem("curoOficioPais", S.pais); }catch(e){}
+  pintarPais();
+  if(avisar && antes && antes !== S.pais && S.mensajes.some(m => m.role === "user")){
+    const d = document.createElement("div"); d.className = "aviso"; d.textContent = `Cambiaste el país a ${datoPais(S.pais)[2]}. Desde ahora te ayudamos con el trámite de ese país.`;
+    $("chat").appendChild(d); bajar();
+  }
+}
+function selectorPaises(alElegir){
+  const c = document.createElement("div"); c.className = "paises";
+  PAISES.forEach(([cod, b, n]) => {
+    const x = document.createElement("button"); x.type = "button"; x.dataset.pais = cod; x.textContent = b + " " + n;
+    x.classList.toggle("on", cod === (S.pais || "ES"));
+    x.onclick = () => { elegirPais(cod, true); if(alElegir) alElegir(); };
+    c.appendChild(x);
+  });
+  return c;
+}
+function abrirCambioPais(){
+  let v = $("cambioAgente"); if(v) v.remove();
+  v = document.createElement("div"); v.id = "cambioAgente"; v.setAttribute("role","dialog"); v.setAttribute("aria-label","Elegir país");
+  const caja = document.createElement("div"); caja.className = "ca-caja";
+  caja.innerHTML = `<div class="ca-top"><b>¿En qué país quieres certificar tu experiencia?</b><button type="button" class="ca-x" aria-label="Cerrar">×</button></div>`;
+  const cerrar = () => v.remove();
+  caja.appendChild(selectorPaises(cerrar));
+  v.appendChild(caja); document.body.appendChild(v);
+  caja.querySelector(".ca-x").onclick = cerrar;
+  v.onclick = e => { if(e.target === v) cerrar(); };
+}
+// Si la persona todavía no eligió, se propone el país desde donde se conecta (dentro de curogroup.net).
+async function detectarPais(){
+  if(S.pais){ pintarPais(); return; }
+  let c = "ES";
+  try{
+    const r = await fetch("/api/geo", { cache: "no-store" });
+    const d = await r.json();
+    const k = String(d && d.country || "").toUpperCase();
+    if(k) c = PAISES.some(x => x[0] === k) ? k : "OT";
+  }catch(e){}
+  elegirPais(c, false);
+}
 function tarjetaAgente(){
   const d = document.createElement("div"); d.className = "agente";
   d.innerHTML = `<div class="ag-top"><video src="agente/hormiga-saluda.mp4" poster="agente/hormiga-poster.jpg" autoplay muted loop playsinline webkit-playsinline aria-label="La hormiga de CURO Oficio saluda"></video>
   <div class="ag-txt"><b>¡Te doy la bienvenida a CURO Oficio!</b><span>¿Con quién quieres hablar?</span></div></div>`;
   d.appendChild(selectorAgentes());
+  const t = document.createElement("div"); t.className = "ag-pais"; t.textContent = "¿En qué país quieres certificar tu experiencia?";
+  d.appendChild(t); d.appendChild(selectorPaises());
   return d;
 }
 // Ventana para cambiar de agente en cualquier momento (botón de arriba).
@@ -678,7 +738,10 @@ function abrirPlanes(motivo){
   const x = $("planes");
   const tarjetas = PLANES.map(p => {
     const base = p.precio/(1+IVA), iva = p.precio-base;
-    const precio = p.precio ? `<div class="pl-precio">${p.precio} €<small> · pago único</small></div>
+    const fueraEsp = S.pais && S.pais !== "ES";
+    const precio = p.precio && fueraEsp ? `<div class="pl-precio">${p.precio} €<small> · pago único</small></div>
+      <small class="curo-iva">Precio final con impuestos incluidos. Se cobra en euros; tu banco lo pasa a tu moneda.</small>`
+      : p.precio ? `<div class="pl-precio">${p.precio} €<small> · pago único</small></div>
       <small class="curo-iva">(incluye ${euros(iva)} de IVA)</small>
       <div class="pl-desglose"><div><span>Precio sin IVA</span><span>${euros(base)}</span></div><div><span>IVA (21 %)</span><span>${euros(iva)}</span></div><div class="tot"><span>Total</span><span>${euros(p.precio)}</span></div></div>`
       : `<div class="pl-precio">0 €</div><div class="pl-nota">Para siempre</div>`;
@@ -690,7 +753,7 @@ function abrirPlanes(motivo){
   }).join("");
   x.innerHTML = `<div class="pl-head"><button class="pl-x" aria-label="Volver a CURO Oficio">← Volver</button><b>CURO Oficio · Planes</b><span></span></div>
   <div class="pl-wrap"><div class="pl-hero"><span class="pl-tag">ELIGE TU PLAN</span><h1>Prepara tu acreditación sin perderte</h1>
-  <p>${motivo || "Empieza gratis. Cuando tengas todo hablado, llévate tu dossier listo para presentar."} Los precios incluyen IVA.</p></div>
+  <p>${motivo || "Empieza gratis. Cuando tengas todo hablado, llévate tu dossier listo para presentar."} ${S.pais && S.pais !== "ES" ? "Los precios incluyen impuestos." : "Los precios incluyen IVA."}</p></div>
   <label class="pl-consent" id="plConsent"><input type="checkbox" id="plConsentCb"><span>He leído y acepto los <a href="/terminos-venta" target="_blank" rel="noopener">Términos de venta</a>. Pido el acceso inmediato a este contenido digital y entiendo que, al recibirlo, pierdo el derecho de desistimiento.</span></label>
   <div class="pl-grid">${tarjetas}</div>
   <div class="pl-msg" id="plMsg"></div>
@@ -734,6 +797,7 @@ window.curoOficioPagoOk = async () => {
   }
 };
 $("bPlanes").onclick = async () => { await cargarPlanes(); abrirPlanes(); };
+$("bPais").onclick = () => abrirCambioPais();
 document.addEventListener("change", e => { if(e.target && e.target.id === "plConsentCb") $("plConsent").classList.remove("err"); });
 
 /* ---------- Dossier en PDF y Word ---------- */
@@ -750,7 +814,7 @@ async function bajarDossier(formato, boton){
   try{
     if(!dossierDatos || dossierHasta !== S.mensajes.length){
       boton.textContent = "Ordenando tu información…";
-      const r = await fetch("api/dossier", { method:"POST", headers: await cabecerasCuenta(), body: JSON.stringify({ mensajes: S.mensajes }) });
+      const r = await fetch("api/dossier", { method:"POST", headers: await cabecerasCuenta(), body: JSON.stringify({ mensajes: S.mensajes, pais: S.pais }) });
       const d = await r.json().catch(()=>({}));
       if(!r.ok || !d.datos) throw new Error(d.error || "No pude armar el dossier. Prueba de nuevo.");
       dossierDatos = d.datos; dossierHasta = S.mensajes.length;
@@ -799,6 +863,8 @@ const previos = cargar();
 modoChat();
 if(previos.length){ S.mensajes = previos; pintarAviso(); previos.forEach(pintarMensaje); }
 else { empezarConversacion(); }
+
+detectarPais();
 
 /* Si la voz ya quedó guardada en este aparato, se prepara sola al abrir (no descarga nada nuevo). */
 setTimeout(async () => {

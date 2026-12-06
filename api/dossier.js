@@ -30,18 +30,19 @@ Incluí en "estandar" SOLO las actividades de las que la persona habló de verda
 Actividades oficiales (id = texto oficial (en palabras simples)):
 ${biblioteca.guiaDossier(oficio)}`;
 
-const INSTRUCCIONES = `Sos el redactor de dossieres de CURO Oficio (CURO Group).
-Vas a leer una conversación entre el asistente y una persona que quiere acreditar su experiencia laboral en España.
+const paises = require("./_paises.js");
+const instrucciones = (P) => `Sos el redactor de dossieres de CURO Oficio (CURO Group).
+Vas a leer una conversación entre el asistente y una persona que quiere certificar su experiencia laboral (${P.tramite}) en ${P.nombre}.
 Con lo que la persona contó, devolvé SOLO un objeto JSON válido, sin texto antes ni después, con esta forma:
 
 {
  "nombre": "nombre y apellidos si los dijo; si no, cadena vacía",
  "oficio": "su oficio, dicho de forma profesional y sencilla",
- "comunidad": "comunidad autónoma donde vive o trabaja, si la dijo",
+ "comunidad": "${P.region.toLowerCase()} donde vive o trabaja, si la dijo",
  "anios_experiencia": "número de años en el oficio, solo el número (ej. 6)",
  "horas_experiencia": "horas aproximadas totales, con punto de miles (ej. 8.500); 1 año a jornada completa son unas 1.700 horas",
  "perfil": "3 a 5 frases en primera persona sobre su trabajo",
- "requisitos": [ { "requisito": "Edad | Experiencia laboral | Formación | Situación legal | Papeles que prueban el trabajo | Vivir o trabajar en la comunidad", "situacion": "una frase en primera persona", "estado": "cumple | no_cumple | confirmar" } ],
+ "requisitos": [ { "requisito": "${P === paises.PAISES.ES ? "Edad | Experiencia laboral | Formación | Situación legal | Papeles que prueban el trabajo | Vivir o trabajar en la comunidad" : "Experiencia en el oficio | Formación | Papeles que prueban el trabajo | Oficio dentro del catálogo oficial"}", "situacion": "una frase en primera persona", "estado": "cumple | no_cumple | confirmar" } ],
  "experiencia": [ { "puesto": "", "lugar": "tipo de lugar y ciudad si la dijo (no inventes nombres de empresas)", "desde": "", "hasta": "", "jornada": "", "horas": "horas aproximadas en ese trabajo",
    "tareas": ["frases en primera persona, concretas, con vocabulario del oficio"], "herramientas": ["..."], "normas": ["normas de seguridad, higiene o calidad que dijo cumplir"] } ],
  "competencias": [ { "area": "nombre corto del área de trabajo", "descripcion": "1 o 2 frases en primera persona: lo que sabe hacer" } ],
@@ -55,10 +56,10 @@ Reglas que nunca se rompen:
 - Usá SOLO lo que la persona dijo. No inventes fechas, empresas, cursos, horas ni tareas. Si algo no se habló, dejalo vacío ("" o []) y agregalo a "pendientes".
 - Podés mejorar la redacción (más clara y profesional), pero sin cambiar el sentido ni agregar hechos.
 - No pongas códigos ni nombres oficiales de cualificaciones del catálogo.
-- Nunca incluyas DNI, NIE, número de la Seguridad Social, datos de salud ni detalles de su situación migratoria. Para situación legal solo "tengo autorización / nacionalidad, sí o no".
+- Nunca incluyas números de documento (DNI, NIE, CURP, cédula, RUT...), número de seguridad social, datos de salud ni detalles de su situación migratoria. Para situación legal solo "tengo autorización / nacionalidad, sí o no".
 - "tiene" es true solo si la persona dijo que ya tiene ese papel.
 - Requisitos: estado "cumple" solo si está claro; si hay dudas, "confirmar".
-- Español de España neutro, tratando de "yo" en las frases de la persona.`;
+- Español neutro y claro, en primera persona ("yo") en las frases de la persona.`;
 
 function limpiar(mensajes) {
   if (!Array.isArray(mensajes)) return [];
@@ -107,10 +108,13 @@ module.exports = async (req, res) => {
     res.status(400).json({ error: "Todavía hablamos poco. Responde algunas preguntas más y después arma el dossier." });
     return;
   }
-  const oficio = biblioteca.detectar(historial);
+  const codigoPais = paises.codigoValido(cuerpo.pais);
+  const P = paises.pais(codigoPais);
+  // La relación con el estándar oficial (biblioteca de oficios) por ahora existe solo para España.
+  const oficio = codigoPais === "ES" ? biblioteca.detectar(historial) : null;
   const conversacion = historial.map(m => (m.role === "user" ? "PERSONA: " : "ASISTENTE: ") + m.content).join("\n\n");
   const mensajes = [
-    { role: "system", content: INSTRUCCIONES + (oficio ? EXTRA_OFICIO(oficio) : "") },
+    { role: "system", content: instrucciones(P) + (oficio ? EXTRA_OFICIO(oficio) : "") },
     { role: "user", content: "CONVERSACIÓN:\n\n" + conversacion + "\n\nDevolvé ahora el JSON." }
   ];
   try {
@@ -121,6 +125,7 @@ module.exports = async (req, res) => {
     }
     if (!datos) { res.status(502).json({ error: "La IA no pudo ordenar los datos. Prueba de nuevo." }); return; }
     if (oficio) datos.oficio_id = oficio.id;
+    datos.pais = codigoPais;
     res.status(200).json({ datos: normalizarParaCliente(datos) });
   } catch (e) {
     console.error("Fallo al pedir el dossier a Groq:", e.message);
@@ -137,6 +142,6 @@ function normalizarParaCliente(d) {
     situacion_resuelta: n.situacion, formacion: n.formacion,
     documentos: n.documentos.map(x => ({ documento: x.documento, para_que: x.para, tiene: x.tiene })),
     pendientes: n.pendientes,
-    oficio_id: n.oficioId, cualificaciones: n.cualificaciones, estandar: n.estandar
+    oficio_id: n.oficioId, cualificaciones: n.cualificaciones, estandar: n.estandar, pais: n.pais
   };
 }

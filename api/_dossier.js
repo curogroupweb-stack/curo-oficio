@@ -12,6 +12,7 @@ const C = {
 const RUTA = path.join(__dirname, "_fuentes");
 const LOGO = () => fs.readFileSync(path.join(RUTA, "logo.png"));
 const biblioteca = require("./_biblioteca.js");
+const paises = require("./_paises.js");
 
 /* ---------- Datos: limpieza y valores por defecto ---------- */
 const txt = v => (v == null ? "" : String(v)).replace(/\s+/g, " ").trim();
@@ -45,7 +46,8 @@ function normalizar(d) {
     formacion: lista(d.formacion).map(f => ({ curso: txt(f.curso), centro: txt(f.centro), anio: txt(f.anio), horas: txt(f.horas) })).filter(f => f.curso),
     documentos: lista(d.documentos).map(x => ({ documento: txt(x.documento), para: txt(x.para_que), tiene: x.tiene === true })).filter(x => x.documento),
     pendientes: listaTxt(d.pendientes),
-    ...referencia(d)
+    pais: paises.codigoValido(d.pais),
+    ...(paises.codigoValido(d.pais) === "ES" ? referencia(d) : { oficioId: "", cualificaciones: [], estandar: [] })
   };
 }
 
@@ -86,7 +88,10 @@ const ETIQUETA = { cumple: "Cumple", no_cumple: "No cumple todavía", confirmar:
 const COLOR_EST = { cumple: C.tealOscuro, no_cumple: C.rojo, confirmar: C.violet };
 const fechaHoy = () => new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" });
 const periodo = x => [x.desde, x.hasta].filter(Boolean).join(" – ");
-const AVISO = "Documento de preparación elaborado con CURO Oficio (CURO Group). No es un documento oficial: la acreditación de competencias la concede siempre la administración de cada comunidad autónoma.";
+const avisoDe = d => d.pais === "ES"
+  ? "Documento de preparación elaborado con CURO Oficio (CURO Group). No es un documento oficial: la acreditación de competencias la concede siempre la administración de cada comunidad autónoma."
+  : `Documento de preparación elaborado con CURO Oficio (CURO Group). No es un documento oficial: la certificación la otorga siempre ${paises.pais(d.pais).organismo.replace(/\btu\b/g, "su").replace(/\bte\b/g, "la")}.`;
+const tituloDe = d => paises.pais(d.pais).documento;
 const DECLARACION = "Declaro que la información de este dossier es cierta y corresponde a mi experiencia laboral y a mi formación.";
 
 function secciones(d) {
@@ -95,7 +100,7 @@ function secciones(d) {
   const generales = [
     ["Nombre y apellidos", d.nombre || "________________________________"],
     ["Oficio", d.oficio],
-    ["Comunidad autónoma", d.comunidad || "A completar"],
+    [paises.pais(d.pais).region, d.comunidad || "A completar"],
     ["Experiencia en el oficio", [d.anios && d.anios + " años", d.horas && "unas " + d.horas + " horas"].filter(Boolean).join(" · ") || "A completar"]
   ];
   if (d.cualificaciones.length) {
@@ -122,7 +127,7 @@ function pdf(datos) {
   const PDFDocument = require("pdfkit");
   const d = normalizar(datos);
   const doc = new PDFDocument({ size: "A4", margins: { top: 74, bottom: 66, left: 56, right: 56 }, bufferPages: true,
-    info: { Title: "Dossier de competencias profesionales" + (d.nombre ? " · " + d.nombre : ""), Author: "CURO Oficio · CURO Group", Creator: "CURO Oficio" } });
+    info: { Title: tituloDe(d) + (d.nombre ? " · " + d.nombre : ""), Author: "CURO Oficio · CURO Group", Creator: "CURO Oficio" } });
   doc.registerFont("R", path.join(RUTA, "Inter-Regular.otf"));
   doc.registerFont("S", path.join(RUTA, "Inter-SemiBold.otf"));
   doc.registerFont("B", path.join(RUTA, "Inter-Bold.otf"));
@@ -138,9 +143,9 @@ function pdf(datos) {
   doc.font("R").fontSize(9).fillColor(C.muted).text("CURO Oficio", M + 62, 101);
 
   let y = 250;
-  doc.font("S").fontSize(9.5).fillColor(C.tealOscuro).text("ACREDITACIÓN DE COMPETENCIAS PROFESIONALES · ESPAÑA", M, y, { characterSpacing: 1.2, width: ANCHO });
+  doc.font("S").fontSize(9.5).fillColor(C.tealOscuro).text(paises.pais(d.pais).kicker, M, y, { characterSpacing: 1.2, width: ANCHO });
   y += 26;
-  doc.font("B").fontSize(34).fillColor(C.navy).text("Dossier de competencias profesionales", M, y, { width: ANCHO - 40, lineGap: 2 });
+  doc.font("B").fontSize(34).fillColor(C.navy).text(tituloDe(d), M, y, { width: ANCHO - 40, lineGap: 2 });
   y = doc.y + 18;
   doc.rect(M, y, 110, 5).fill(grad(M, M + 110));
   y += 30;
@@ -149,7 +154,7 @@ function pdf(datos) {
   if (d.cualificaciones.length) doc.font("S").fontSize(10.5).fillColor(C.tealOscuro).text("Cualificación de referencia: " + d.cualificaciones.join(" · "), M, doc.y + 8, { width: ANCHO });
 
   // Ficha inferior
-  const filas = [["Comunidad autónoma", d.comunidad || "A completar"],
+  const filas = [[paises.pais(d.pais).region, d.comunidad || "A completar"],
     ["Experiencia en el oficio", [d.anios && d.anios + " años", d.horas && "unas " + d.horas + " horas"].filter(Boolean).join(" · ") || "A completar"],
     ["Fecha de elaboración", fechaHoy()]];
   const fy = H - 250, fh = 28 * filas.length + 28;
@@ -159,7 +164,7 @@ function pdf(datos) {
     doc.font("R").fontSize(9.5).fillColor(C.muted).text(f[0], M + 18, yy + 2, { width: 170 });
     doc.font("S").fontSize(11).fillColor(C.navy).text(f[1], M + 190, yy, { width: ANCHO - 210 });
   });
-  doc.font("R").fontSize(8.5).fillColor(C.muted).text(AVISO, M, H - 92, { width: ANCHO, lineGap: 2 });
+  doc.font("R").fontSize(8.5).fillColor(C.muted).text(avisoDe(d), M, H - 92, { width: ANCHO, lineGap: 2 });
   doc.rect(0, H - 12, W, 12).fill(grad(0, W));
 
   /* ----- Contenido ----- */
@@ -233,7 +238,7 @@ function pdf(datos) {
     if (s.id === "generales") tabla(["DATO", "INFORMACIÓN"], s.generales.map(g => [{ t: g[0], color: C.muted }, { t: g[1], f: "S" }]), [0.36, 0.64]);
     if (s.id === "requisitos") {
       tabla(["REQUISITO", "MI SITUACIÓN", "ESTADO"], d.requisitos.map(r => [{ t: r.requisito, f: "S" }, r.situacion, { t: ETIQUETA[r.estado], f: "S", color: COLOR_EST[r.estado] }]), [0.26, 0.52, 0.22]);
-      parrafo("La decisión final sobre los requisitos la toma la administración de la comunidad autónoma.", { s: 9, c: C.muted });
+      parrafo((d.pais === "ES" ? "La decisión final sobre los requisitos la toma la administración de la comunidad autónoma." : "La decisión final la toma " + paises.pais(d.pais).organismo.replace(/\btu\b/g, "su").replace(/\bte\b/g, "la") + "."), { s: 9, c: C.muted });
     }
     if (s.id === "perfil") parrafo(d.perfil);
     if (s.id === "experiencia") d.experiencia.forEach((x, i) => {
@@ -317,7 +322,7 @@ function pdf(datos) {
     doc.switchToPage(i);
     const mb = doc.page.margins.bottom; doc.page.margins.bottom = 0;
     doc.rect(0, 0, W, 4).fill(grad(0, W));
-    doc.font("S").fontSize(8.5).fillColor(C.navy).text("CURO Oficio · Dossier de competencias profesionales", M, 32, { lineBreak: false });
+    doc.font("S").fontSize(8.5).fillColor(C.navy).text("CURO Oficio · " + tituloDe(d), M, 32, { lineBreak: false });
     if (d.nombre) doc.font("R").fontSize(8.5).fillColor(C.muted).text(d.nombre, M, 32, { width: ANCHO, align: "right", lineBreak: false });
     doc.rect(M, 48, ANCHO, 0.7).fill(C.line);
     doc.rect(M, H - 46, ANCHO, 0.7).fill(C.line);
@@ -365,18 +370,18 @@ async function word(datos) {
   /* ----- Portada ----- */
   const portada = [
     new D.Paragraph({ children: [new D.ImageRun({ type: "png", data: LOGO(), transformation: { width: 50, height: 57 } }), t("   CURO GROUP", { s: 13, b: true, sp: 50 })], spacing: { after: 2400 } }),
-    p(t("ACREDITACIÓN DE COMPETENCIAS PROFESIONALES · ESPAÑA", { s: 9.5, b: true, c: C.tealOscuro, sp: 24 }), { after: 200 }),
-    p(t("Dossier de competencias profesionales", { s: 32, b: true }), { after: 200, line: 250 }),
+    p(t(paises.pais(d.pais).kicker, { s: 9.5, b: true, c: C.tealOscuro, sp: 24 }), { after: 200 }),
+    p(t(tituloDe(d), { s: 32, b: true }), { after: 200, line: 250 }),
     new D.Paragraph({ children: [t(" ")], border: { bottom: { style: D.BorderStyle.SINGLE, size: 24, color: hex(C.blue), space: 1 } }, indent: { right: 7000 }, spacing: { after: 400 } }),
     p(t(d.nombre || "Nombre y apellidos", { s: 20, b: true }), { after: 80 }),
     p(t(d.oficio, { s: 14, c: C.muted }), { after: d.cualificaciones.length ? 120 : 1800 }),
     ...(d.cualificaciones.length ? [p(t("Cualificación de referencia: " + d.cualificaciones.join(" · "), { s: 10.5, b: true, c: C.tealOscuro }), { after: 1600 })] : []),
     tabla([{ t: "FICHA" }, { t: "" }], [
-      [{ t: "Comunidad autónoma", c: C.muted }, { t: d.comunidad || "A completar", b: true }],
+      [{ t: paises.pais(d.pais).region, c: C.muted }, { t: d.comunidad || "A completar", b: true }],
       [{ t: "Experiencia en el oficio", c: C.muted }, { t: [d.anios && d.anios + " años", d.horas && "unas " + d.horas + " horas"].filter(Boolean).join(" · ") || "A completar", b: true }],
       [{ t: "Fecha de elaboración", c: C.muted }, { t: fechaHoy(), b: true }]
     ], [0.36, 0.64]),
-    p(t(AVISO, { s: 8.5, c: C.muted }), { before: 600 })
+    p(t(avisoDe(d), { s: 8.5, c: C.muted }), { before: 600 })
   ];
 
   /* ----- Contenido ----- */
@@ -398,7 +403,7 @@ async function word(datos) {
     if (s.id === "generales") cuerpo.push(tabla(["DATO", "INFORMACIÓN"], s.generales.map(g => [{ t: g[0], c: C.muted }, { t: g[1], b: true }]), [0.36, 0.64]));
     if (s.id === "requisitos") {
       cuerpo.push(tabla(["REQUISITO", "MI SITUACIÓN", "ESTADO"], d.requisitos.map(r => [{ t: r.requisito, b: true }, r.situacion, { t: ETIQUETA[r.estado], b: true, c: COLOR_EST[r.estado] }]), [0.26, 0.52, 0.22]));
-      cuerpo.push(p(t("La decisión final sobre los requisitos la toma la administración de la comunidad autónoma.", { s: 9, c: C.muted }), { before: 120 }));
+      cuerpo.push(p(t((d.pais === "ES" ? "La decisión final sobre los requisitos la toma la administración de la comunidad autónoma." : "La decisión final la toma " + paises.pais(d.pais).organismo.replace(/\btu\b/g, "su").replace(/\bte\b/g, "la") + "."), { s: 9, c: C.muted }), { before: 120 }));
     }
     if (s.id === "perfil") cuerpo.push(p(t(d.perfil)));
     if (s.id === "experiencia") d.experiencia.forEach((x, i) => {
@@ -453,7 +458,7 @@ async function word(datos) {
 
   const doc = new D.Document({
     creator: "CURO Oficio · CURO Group",
-    title: "Dossier de competencias profesionales" + (d.nombre ? " · " + d.nombre : ""),
+    title: tituloDe(d) + (d.nombre ? " · " + d.nombre : ""),
     styles: { default: { document: { run: { font: FUENTE, size: 21, color: hex(C.navy) } } } },
     numbering: { config: [] },
     sections: [
@@ -461,7 +466,7 @@ async function word(datos) {
       {
         properties: { page: { margin: { top: 1300, bottom: 1100, left: 1134, right: 1134 } } },
         headers: { default: new D.Header({ children: [new D.Paragraph({
-          children: [t("CURO Oficio · Dossier de competencias profesionales", { s: 8.5, b: true }), ...(d.nombre ? [new D.TextRun({ children: [new D.Tab(), d.nombre], font: FUENTE, size: 17, color: hex(C.muted) })] : [])],
+          children: [t("CURO Oficio · " + tituloDe(d), { s: 8.5, b: true }), ...(d.nombre ? [new D.TextRun({ children: [new D.Tab(), d.nombre], font: FUENTE, size: 17, color: hex(C.muted) })] : [])],
           tabStops: [{ type: D.TabStopType.RIGHT, position: D.TabStopPosition.MAX }],
           border: { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: hex(C.line), space: 4 } }
         })] }) },
