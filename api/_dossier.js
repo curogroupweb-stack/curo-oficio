@@ -139,8 +139,8 @@ function pdf(datos) {
   /* ----- Portada ----- */
   doc.rect(0, 0, W, 12).fill(grad(0, W));
   doc.image(LOGO(), M, 64, { height: 58 });
-  doc.font("S").fontSize(13).fillColor(C.navy).text("CURO GROUP", M + 62, 84, { characterSpacing: 2.5 });
-  doc.font("R").fontSize(9).fillColor(C.muted).text("CURO Oficio", M + 62, 101);
+  doc.font("B").fontSize(14).fillColor(C.navy).text("CURO GROUP", M + 62, 82, { characterSpacing: 0.4 });
+  doc.font("R").fontSize(9).fillColor(C.muted).text("Descubre lo que importa", M + 62, 100);
 
   let y = 250;
   doc.font("S").fontSize(9.5).fillColor(C.tealOscuro).text(paises.pais(d.pais).kicker, M, y, { characterSpacing: 1.2, width: ANCHO });
@@ -369,7 +369,8 @@ async function word(datos) {
 
   /* ----- Portada ----- */
   const portada = [
-    new D.Paragraph({ children: [new D.ImageRun({ type: "png", data: LOGO(), transformation: { width: 50, height: 57 } }), t("   CURO GROUP", { s: 13, b: true, sp: 50 })], spacing: { after: 2400 } }),
+    new D.Paragraph({ children: [new D.ImageRun({ type: "png", data: LOGO(), transformation: { width: 50, height: 57 } }), t("   CURO GROUP", { s: 14, b: true, sp: 8 })], spacing: { after: 0 } }),
+    p(t("Descubre lo que importa", { s: 9, c: C.muted }), { indent: 900, after: 2300 }),
     p(t(paises.pais(d.pais).kicker, { s: 9.5, b: true, c: C.tealOscuro, sp: 24 }), { after: 200 }),
     p(t(tituloDe(d), { s: 32, b: true }), { after: 200, line: 250 }),
     new D.Paragraph({ children: [t(" ")], border: { bottom: { style: D.BorderStyle.SINGLE, size: 24, color: hex(C.blue), space: 1 } }, indent: { right: 7000 }, spacing: { after: 400 } }),

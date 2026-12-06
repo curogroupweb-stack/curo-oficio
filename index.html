@@ -60,6 +60,8 @@ html.embebido .pie{display:none}
 #nota{font-size:11.5px;line-height:1.45;color:var(--muted);text-align:center;padding:6px 14px 8px;background:#fff}
 #nota button{border:0;background:none;padding:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
 #notaLarga{margin-top:4px}
+#nota .ayuda{margin-top:3px;font-weight:600;color:var(--navy)}
+#nota .ayuda a,#planes .pl-pie a{color:var(--blue)}
 /* ---------- Planes (misma línea que los planes y la Tienda CURO) ---------- */
 #planes{position:fixed;inset:0;z-index:50;background:#f6f8fb;overflow-y:auto;display:none}
 #planes.ver{display:block}
@@ -171,7 +173,7 @@ html.embebido .pie{display:none}
     <textarea id="texto" rows="1" placeholder="Toca el micrófono y habla, o escribe aquí"></textarea>
     <button class="btn primary enviar" id="bEnviar">Enviar</button>
   </footer>
-  <div id="nota"><span>CURO Oficio te ayuda a preparar el trámite; no es un organismo oficial. No compartas números de documentos ni datos de salud.</span> <button type="button" id="bNota">Más información</button><div id="notaLarga" class="oculto">La acreditación la da siempre la administración de tu comunidad autónoma. Tus respuestas las procesa un servicio de inteligencia artificial. Si entras con tu cuenta CURO, guardamos la conversación para que sigas otro día; «Empezar de nuevo» la borra.</div></div>
+  <div id="nota"><span>CURO Oficio te ayuda a preparar el trámite; no es un organismo oficial. No compartas números de documentos ni datos de salud.</span> <button type="button" id="bNota">Más información</button><div class="ayuda">¿Dudas o problemas? Escríbenos a <a href="mailto:hola@curogroup.net?subject=Ayuda%20con%20CURO%20Oficio" target="_top">hola@curogroup.net</a></div><div id="notaLarga" class="oculto">La acreditación la da siempre la administración de tu comunidad autónoma. Tus respuestas las procesa un servicio de inteligencia artificial. Si entras con tu cuenta CURO, guardamos la conversación para que sigas otro día; «Empezar de nuevo» la borra.</div></div>
   <div class="pie">© 2026 CURO Group · Todos los derechos reservados</div>
 </div>
 <section id="planes" aria-label="Planes de CURO Oficio"></section>
@@ -758,7 +760,7 @@ function abrirPlanes(motivo){
   <label class="pl-consent" id="plConsent"><input type="checkbox" id="plConsentCb"><span>He leído y acepto los <a href="/terminos-venta" target="_blank" rel="noopener">Términos de venta</a>. Pido el acceso inmediato a este contenido digital y entiendo que, al recibirlo, pierdo el derecho de desistimiento.</span></label>
   <div class="pl-grid">${tarjetas}</div>
   <div class="pl-msg" id="plMsg"></div>
-  <div class="pl-pie">© 2026 CURO Group · Todos los derechos reservados</div></div>`;
+  <div class="pl-pie">¿Dudas sobre los planes o el pago? Escríbenos a <a href="mailto:hola@curogroup.net?subject=Planes%20de%20CURO%20Oficio" target="_top">hola@curogroup.net</a><br>© 2026 CURO Group · Todos los derechos reservados</div></div>`;
   x.classList.add("ver"); x.scrollTop = 0;
   x.querySelector(".pl-x").onclick = () => x.classList.remove("ver");
   x.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => elegirPlan(b.dataset.plan));
