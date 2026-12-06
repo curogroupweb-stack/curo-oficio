@@ -206,6 +206,21 @@ function callar(){
   try{ if(fuenteActual){ fuenteActual.onended = null; fuenteActual.stop(); } }catch(e){}
   fuenteActual = null;
   if("speechSynthesis" in window) speechSynthesis.cancel();
+  document.querySelectorAll(".oir[data-estado]").forEach(b => marcarOir(b, ""));
+}
+/* Botón «Escuchar»: muestra que la voz se está preparando y permite parar. */
+function marcarOir(b, estado){
+  if(estado) b.dataset.estado = estado; else delete b.dataset.estado;
+  b.textContent = estado === "preparando" ? "⏳ Preparando la voz…" : estado === "sonando" ? "⏹ Parar" : "🔊 Escuchar";
+}
+function escuchar(b, t){
+  if(b.dataset.estado){ callar(); return; }
+  desbloquearAudio();
+  const p = hablar(t);           // hablar() primero calla lo anterior
+  const mio = turnoVoz;
+  marcarOir(b, "preparando");
+  S.alSonar = () => { if(mio === turnoVoz) marcarOir(b, "sonando"); };
+  Promise.resolve(p).finally(() => { if(mio === turnoVoz) marcarOir(b, ""); S.alSonar = null; });
 }
 function hablarNavegador(t){
   if(!("speechSynthesis" in window)) return;
@@ -241,10 +256,7 @@ function avisoVoz(t){
   if(!a){ a = document.createElement("div"); a.id = "avisoVoz"; a.className = "pensando"; $("chat").appendChild(a); }
   a.textContent = t; if(!t) a.remove(); else bajar();
 }
-function precargarVoz(){
-  if(piperFallo) return;
-  sesionPiper(VOCES_PIPER[S.genero]).catch(e => registrar("oficio-precarga", e));
-}
+function precargarVoz(){ precalentarVoz(); }
 /* Divide el texto en frases para empezar a hablar enseguida (la primera frase suena mientras se prepara la siguiente). */
 function enFrases(t){
   const crudas = t.match(/[^.!?¿¡:;\n]+[.!?:;\n]*|[¿¡][^.!?]+[.!?]*/g) || [t];
@@ -270,21 +282,38 @@ function tocar(buffer, mio){
     const f = c.createBufferSource(); f.buffer = buffer; f.connect(c.destination);
     const fin = new Promise(ok => { f.onended = () => ok(); });
     fuenteActual = f; f.start(0);
+    if(S.alSonar){ const a = S.alSonar; S.alSonar = null; a(); }
     return fin;
   }catch(e){ registrar("oficio-play", e); return null; }
+}
+const enCurso = new Map();
+async function generarFrase(s, genero, parte){
+  const k = "piper|" + genero + "|" + parte;
+  if(cacheAudio.has(k)) return cacheAudio.get(k);
+  if(!enCurso.has(k)){
+    const p = (async () => { const buf = await decodificar(await s.predict(parte)); cacheAudio.set(k, buf); return buf; })();
+    enCurso.set(k, p); p.finally(() => enCurso.delete(k)).catch(()=>{});
+  }
+  return enCurso.get(k);
+}
+/* Deja lista la voz y las primeras frases del último mensaje, para que «Escuchar» suene enseguida. */
+async function precalentarVoz(){
+  if(piperFallo || !S.voz) return;
+  try{
+    const g = S.genero, s = await sesionPiper(VOCES_PIPER[g]);
+    const ult = [...S.mensajes].reverse().find(m => m.role === "assistant");
+    if(!ult) return;
+    const partes = enFrases(ult.content.replace(/[*#_]/g,"").trim()).slice(0, 2);
+    for(const parte of partes) await generarFrase(s, g, parte);
+  }catch(e){ registrar("oficio-precalentar", e); }
 }
 async function hablarPiper(texto, mio){
   const s = await sesionPiper(VOCES_PIPER[S.genero]);
   avisoVoz("");
   if(mio !== turnoVoz) return true;
   const partes = enFrases(texto);
-  const base = "piper|" + S.genero + "|";
-  const generar = async parte => {
-    const k = base + parte;
-    let buf = cacheAudio.get(k);
-    if(!buf){ buf = await decodificar(await s.predict(parte)); cacheAudio.set(k, buf); }
-    return buf;
-  };
+  const g = S.genero;
+  const generar = parte => generarFrase(s, g, parte);
   const t0 = performance.now();
   let actual = await generar(partes[0]);
   if(!S.vozMedida){ S.vozMedida = true; registrar("oficio-voz-ok", { message: VOCES_PIPER[S.genero] + " primera frase en " + ((performance.now()-t0)/1000).toFixed(1) + " s" }); }
@@ -423,7 +452,7 @@ function pintarMensaje(m){
   d.textContent = m.content;
   if(m.role==="user"){ const f = $("frases"); if(f) f.remove(); $("chat").appendChild(d); bajar(); return; }
   const b = document.createElement("button"); b.className="oir"; b.textContent="🔊 Escuchar";
-  b.onclick = () => hablar(m.content); d.appendChild(b);
+  b.onclick = () => escuchar(b, m.content); d.appendChild(b);
   const fila = document.createElement("div"); fila.className = "fila-ia";
   const a = document.createElement("img"); a.className = "cara"; a.src = CARA(); a.alt = ""; a.width = 34; a.height = 34;
   fila.appendChild(a); fila.appendChild(d);
@@ -711,6 +740,15 @@ const previos = cargar();
 modoChat();
 if(previos.length){ S.mensajes = previos; pintarAviso(); previos.forEach(pintarMensaje); }
 else { empezarConversacion(); }
+
+/* Si la voz ya quedó guardada en este aparato, se prepara sola al abrir (no descarga nada nuevo). */
+setTimeout(async () => {
+  try{
+    const m = await import("./piper/piper-tts-web.js");
+    const guardadas = await m.stored();
+    if(guardadas.includes(VOCES_PIPER[S.genero])) precalentarVoz();
+  }catch(e){}
+}, 1200);
 
 /* ---------- Cuenta CURO: guardar el avance para seguir otro día ---------- */
 // Dentro de curogroup.net, la web de CURO presta la sesión de la cuenta (window.parent.curoOficioCuenta).
