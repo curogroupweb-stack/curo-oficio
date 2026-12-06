@@ -147,6 +147,8 @@ html.embebido .pie{display:none}
 #cuenta .btn{padding:6px 12px;font-size:13px}
 #cuenta .estado{font-size:12.5px}
 #cuenta .quien{display:block;font-size:11.5px;color:var(--muted)}
+.ver-como{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 10px;font-size:13px;color:var(--muted,#6a7090)}
+.ver-como .btn.sel{border-color:#2f5ae8;color:#2f5ae8;font-weight:600;background:#eef2fd}
 </style>
 </head>
 <body>
@@ -757,7 +759,8 @@ function abrirPlanes(motivo){
       <div class="pl-desglose"><div><span>Precio sin IVA</span><span>${euros(base)}</span></div><div><span>IVA (21 %)</span><span>${euros(iva)}</span></div><div class="tot"><span>Total</span><span>${euros(p.precio)}</span></div></div>`
       : `<div class="pl-precio">0 €</div><div class="pl-nota">Para siempre</div>`;
     const btn = p.precio===0 ? `<button class="pl-btn sec" disabled>Es el que estás usando</button>`
-      : tienePlan(p.id) ? `<button class="pl-btn sec" data-plan="${p.id}">${S.planesLibres ? "✓ Acceso libre (cuenta de administración)" : "✓ Ya lo compraste"} · Ir al dossier</button>${S.planesLibres ? `<button class="pl-ver-pago" data-pago="${p.id}">Ver la pantalla de pago como la ve un cliente</button>` : ""}`
+      : S.planesLibres ? `<button class="pl-btn pri" data-pago="${p.id}">Pagar ${p.precio} € · ${p.nombre}</button><button class="pl-ver-pago" data-plan="${p.id}" data-ver="${p.id}">Cuenta de administración: ver la carpeta del plan ${p.nombre} sin pagar</button>`
+      : tienePlan(p.id) ? `<button class="pl-btn sec" data-plan="${p.id}">✓ Ya lo compraste · Ir a tu carpeta</button>`
       : `<button class="pl-btn pri" data-plan="${p.id}">Pagar ${p.precio} € · ${p.nombre}</button>`;
     const lis = p.items.map(i => `<li${i[1]?' class="pronto"':''}>${i[0]}${i[1]?' (muy pronto)':''}</li>`).join("");
     return `<article class="pl-card${p.destacado?' feat':''}"><span class="pl-tag">${p.tag}</span><h3>${p.nombre}</h3>${precio}<ul>${lis}</ul>${btn}</article>`;
@@ -777,7 +780,7 @@ function abrirPlanes(motivo){
 async function elegirPlan(id, verPago){
   const msg = $("plMsg"), p = puente();
   msg.innerHTML = "";
-  if(tienePlan(id) && !verPago){ $("planes").classList.remove("ver"); ofrecerDossier(); return; }
+  if(tienePlan(id) && !verPago){ if(S.planesLibres) S.verComo = id; $("planes").classList.remove("ver"); ofrecerDossier(); return; }
   if(!p){ msg.innerHTML = 'Para comprar, entra en CURO Oficio desde <a href="https://curogroup.net/#curo-oficio" target="_top">curogroup.net</a>.'; return; }
   const s = await leerSesion();
   if(!s){
@@ -808,6 +811,21 @@ window.curoOficioPagoOk = async () => {
     $("chat").appendChild(f); ofrecerDossier();
   }
 };
+/* Desde «Mi cuenta → Productos» de CURO: la persona abre el plan que compró. Su carpeta se arma con su conversación. */
+window.curoOficioMiPlan = async (idPlan) => {
+  await cargarPlanes();
+  if(idPlan && S.planesLibres) S.verComo = idPlan === PLAN_IDS.dossier ? "dossier" : "completo"; window.curoOficioAlVolver();
+  const box = document.createElement("div"); box.className = "resumen";
+  const h = document.createElement("h2"); h.textContent = "Tu plan de CURO Oficio"; box.appendChild(h);
+  const p = document.createElement("p");
+  const charla = S.mensajes.filter(m => m.role === "user").length;
+  if(!tienePlan("dossier")) p.textContent = "Entra con la cuenta con la que compraste el plan para descargar tu carpeta.";
+  else if(charla >= 3) p.textContent = "Tu carpeta se arma con todo lo que me contaste. Si quieres agregar algo, cuéntamelo antes de descargarla.";
+  else p.textContent = "Tu plan ya está activo. Tu carpeta se arma con lo que me cuentes de tu trabajo: responde mis preguntas aquí abajo y, cuando terminemos, la descargas en PDF y en Word.";
+  box.appendChild(p);
+  if(tienePlan("dossier") && charla >= 3) box.appendChild(cajaDossier());
+  $("chat").appendChild(box); bajar();
+};
 $("bPlanes").onclick = async () => { await cargarPlanes(); abrirPlanes(); };
 $("bPais").onclick = () => abrirCambioPais();
 document.addEventListener("change", e => { if(e.target && e.target.id === "plConsentCb") $("plConsent").classList.remove("err"); });
@@ -832,7 +850,7 @@ async function bajarDossier(formato, boton){
       dossierDatos = d.datos; dossierHasta = S.mensajes.length;
     }
     boton.textContent = "Armando el archivo…";
-    const r = await fetch("api/dossier", { method:"POST", headers: await cabecerasCuenta(), body: JSON.stringify({ datos: dossierDatos, formato }) });
+    const r = await fetch("api/dossier", { method:"POST", headers: await cabecerasCuenta(), body: JSON.stringify({ datos: dossierDatos, formato, verComo: S.verComo || "" }) });
     if(!r.ok){ const d = await r.json().catch(()=>({})); throw new Error(d.error || "No pude armar el archivo."); }
     const blob = await r.blob();
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -852,6 +870,17 @@ function cajaDossier(){
   t.textContent = tienePlan("dossier") ? "Tu dossier, con portada y listo para presentar:" : "¿Quieres tu dossier completo, con portada y listo para presentar? Está en los planes Dossier (29 €) y Completo (59 €), IVA incluido.";
   c.appendChild(t);
   const acc = document.createElement("div"); acc.className = "acciones";
+  if(tienePlan("dossier") && S.planesLibres){
+    // Cuenta de administración: puede ver la carpeta tal como la recibe quien paga cada plan.
+    const sel = document.createElement("div"); sel.className = "ver-como";
+    sel.innerHTML = `<span>Ver como la recibe quien compra:</span>`;
+    [["dossier","Plan Dossier · 29 €"],["completo","Plan Completo · 59 €"]].forEach(([v,l]) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn" + ((S.verComo||"completo") === v ? " sel" : ""); b.textContent = l;
+      b.onclick = () => { S.verComo = v; sel.querySelectorAll("button").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); };
+      sel.appendChild(b);
+    });
+    c.appendChild(sel);
+  }
   if(tienePlan("dossier")){
     [["pdf","Descargar carpeta en PDF"],["docx","Descargar en Word"]].forEach(([f,l],i) => {
       const b = document.createElement("button"); b.className = "btn" + (i?"":" primary"); b.textContent = l;

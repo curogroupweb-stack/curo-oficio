@@ -95,7 +95,8 @@ module.exports = async (req, res) => {
   if (cuerpo.datos) {
     try {
       const formato = cuerpo.formato === "docx" ? "docx" : "pdf";
-      const op = { completo: plan === "completo" };
+      // «verComo» solo puede bajar de plan (la cuenta de administración ve lo que recibe quien compra el plan Dossier).
+      const op = { completo: plan === "completo" && cuerpo.verComo !== "dossier" };
       const archivo = formato === "pdf" ? await pdf(cuerpo.datos, op) : await word(cuerpo.datos, op);
       const n = normalizar(cuerpo.datos).nombre;
       const nombre = ((op.completo ? "CURO Oficio carpeta completa" : "CURO Oficio dossier") + (n ? " " + n : "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").trim() + "." + formato;
