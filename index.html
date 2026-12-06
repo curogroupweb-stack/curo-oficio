@@ -99,13 +99,23 @@ html.embebido .pie{display:none}
 .resumen .dossier p{color:var(--muted);font-size:14px}
 /* ---------- Lola ---------- */
 .agente{display:flex;align-items:center;gap:12px;margin:14px 0 6px;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:16px}
-.agente video{width:110px;height:110px;object-fit:contain;flex:none;border-radius:12px;background:#f4f4f4}
+.agente{flex-direction:column;align-items:stretch}
+.ag-top{display:flex;align-items:center;gap:12px}
+.ag-top video{width:84px;height:84px;object-fit:contain;flex:none;border-radius:12px;background:#f4f4f4}
 .agente .ag-txt b{display:block;font-size:16px;color:var(--navy);line-height:1.3}
 .agente .ag-txt span{display:block;font-size:13.5px;color:var(--muted);margin-top:4px}
-.ag-elegir{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-.ag-elegir button{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:4px 14px 4px 4px;font:inherit;font-weight:700;color:var(--navy);cursor:pointer}
-.ag-elegir button img{width:40px;height:40px;border-radius:50%}
-.ag-elegir button.on{border-color:var(--teal);background:#eaf8f7;box-shadow:0 0 0 2px rgba(92,201,196,.25)}
+.ag-elegir{display:flex;gap:10px;margin-top:10px;justify-content:center}
+.ag-elegir button{flex:1;max-width:112px;border:2px solid var(--line);background:#fff;border-radius:14px;padding:4px 4px 6px;font:inherit;font-weight:800;font-size:15px;color:var(--navy);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ag-elegir button video{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px;background:#eef1f6;display:block}
+.ag-elegir button.on{border-color:var(--teal);background:#eaf8f7;box-shadow:0 0 0 3px rgba(92,201,196,.25)}
+.ag-elegir button.on span:after{content:" ✓";color:#13a89e}
+#cambioAgente{position:fixed;inset:0;z-index:60;background:rgba(18,26,58,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#cambioAgente .ca-caja{background:#fff;border-radius:18px;padding:14px 16px 16px;width:100%;max-width:360px;box-shadow:0 20px 50px rgba(18,26,58,.25)}
+#cambioAgente .ca-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#cambioAgente .ca-top b{font-size:16px;color:var(--navy)}
+#cambioAgente .ca-x{border:0;background:#edf2f5;width:34px;height:34px;border-radius:50%;font-size:20px;cursor:pointer;color:var(--navy)}
+#cambioAgente .ag-elegir button{max-width:150px}
+#cambioAgente .ca-nota{font-size:12.5px;color:var(--muted);text-align:center;margin:10px 0 0}
 .fila-ia{display:flex;gap:8px;align-items:flex-start}
 .fila-ia .cara{width:36px;height:36px;border-radius:50%;flex:none;margin-top:10px;background:#eaf8f7;border:2px solid #fff;box-shadow:0 1px 4px rgba(18,26,58,.12)}
 .frases{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px 42px}
@@ -129,7 +139,7 @@ html.embebido .pie{display:none}
   <header>
     <div class="brand"><div class="logo"></div><div>CURO Oficio<br><small><b>Descubre</b> lo que importa · CURO Group</small></div></div>
     <button class="btn on oculto" id="bVoz" title="Leer las respuestas en voz alta">🔊 Voz</button>
-    <button class="btn oculto" id="bGenero" title="Cambiar la voz">Voz: mujer</button>
+    <button class="btn oculto" id="bGenero" title="Elegir entre Lola y Leo">Cambiar agente</button>
     <button class="btn oculto" id="bResumen">Ver resumen</button>
     <button class="btn oculto" id="bNuevo">Empezar de nuevo</button>
     <button class="btn" id="bPlanes">Planes</button>
@@ -329,7 +339,7 @@ function elegirGenero(g){
   S.genero = g === "hombre" ? "hombre" : "mujer";
   try{ localStorage.setItem("curoOficioGenero", S.genero); }catch(e){}
   document.querySelectorAll("[data-genero]").forEach(b => b.classList.toggle("on", b.dataset.genero === S.genero));
-  $("bGenero").textContent = S.genero === "hombre" ? "Hablar con Lola" : "Hablar con Leo";
+  $("bGenero").textContent = "Cambiar agente";
   document.querySelectorAll("[data-elegir]").forEach(b => b.classList.toggle("on", b.dataset.elegir === S.genero));
   if(typeof CARA === "function") document.querySelectorAll(".fila-ia .cara").forEach(e => e.src = CARA());
 }
@@ -472,19 +482,38 @@ const saludo = () => `¡Hola! Soy ${AGENTE()}, de CURO Oficio. Te ayudo a prepar
 const FRASES_INICIO = ["Trabajo cuidando personas mayores", "Limpio casas desde hace años", "¿Puedo acreditar mi experiencia?"];
 const CARA = () => S.genero === "hombre" ? "agente/leo-persona-cara.png" : "agente/lola-persona-cara.png";
 // Bienvenida: la hormiga de CURO Oficio saluda y la persona elige con quién hablar (Lola o Leo).
+function selectorAgentes(alElegir){
+  const c = document.createElement("div"); c.className = "ag-elegir";
+  [["mujer","Lola","lola"],["hombre","Leo","leo"]].forEach(([g,n,k]) => {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.elegir = g;
+    b.setAttribute("aria-label", "Hablar con " + n);
+    b.innerHTML = `<video src="agente/${k}-video.mp4" poster="agente/${k}-poster.jpg" autoplay muted loop playsinline webkit-playsinline aria-hidden="true"></video><span>${n}</span>`;
+    b.classList.toggle("on", g === S.genero);
+    b.onclick = () => { cambiarAgente(g); if(alElegir) alElegir(); };
+    c.appendChild(b);
+  });
+  return c;
+}
 function tarjetaAgente(){
   const d = document.createElement("div"); d.className = "agente";
-  d.innerHTML = `<video src="agente/hormiga-saluda.mp4" poster="agente/hormiga-poster.jpg" autoplay muted loop playsinline webkit-playsinline aria-label="La hormiga de CURO Oficio saluda"></video>
-  <div class="ag-txt"><b>¡Te doy la bienvenida a CURO Oficio!</b><span>¿Con quién quieres hablar?</span>
-  <div class="ag-elegir">
-    <button type="button" data-elegir="mujer"><img src="agente/lola-persona-cara.png" alt="" width="40" height="40">Lola</button>
-    <button type="button" data-elegir="hombre"><img src="agente/leo-persona-cara.png" alt="" width="40" height="40">Leo</button>
-  </div></div>`;
-  d.querySelectorAll("[data-elegir]").forEach(b => {
-    b.classList.toggle("on", b.dataset.elegir === S.genero);
-    b.onclick = () => cambiarAgente(b.dataset.elegir);
-  });
+  d.innerHTML = `<div class="ag-top"><video src="agente/hormiga-saluda.mp4" poster="agente/hormiga-poster.jpg" autoplay muted loop playsinline webkit-playsinline aria-label="La hormiga de CURO Oficio saluda"></video>
+  <div class="ag-txt"><b>¡Te doy la bienvenida a CURO Oficio!</b><span>¿Con quién quieres hablar?</span></div></div>`;
+  d.appendChild(selectorAgentes());
   return d;
+}
+// Ventana para cambiar de agente en cualquier momento (botón de arriba).
+function abrirCambioAgente(){
+  let v = $("cambioAgente");
+  if(v) v.remove();
+  v = document.createElement("div"); v.id = "cambioAgente"; v.setAttribute("role","dialog"); v.setAttribute("aria-label","Elegir con quién hablar");
+  const caja = document.createElement("div"); caja.className = "ca-caja";
+  caja.innerHTML = `<div class="ca-top"><b>¿Con quién quieres hablar?</b><button type="button" class="ca-x" aria-label="Cerrar">×</button></div>`;
+  const cerrar = () => v.remove();
+  caja.appendChild(selectorAgentes(cerrar));
+  const n = document.createElement("p"); n.className = "ca-nota"; n.textContent = "Tu conversación sigue igual; solo cambia quién te acompaña y su voz."; caja.appendChild(n);
+  v.appendChild(caja); document.body.appendChild(v);
+  caja.querySelector(".ca-x").onclick = cerrar;
+  v.onclick = e => { if(e.target === v) cerrar(); };
 }
 function cambiarAgente(g){
   if(g === S.genero) return;
@@ -514,7 +543,8 @@ function empezarConversacion(){
   $("chat").appendChild(tarjetaAgente());
   const m = { role:"assistant", content: saludo() };
   S.mensajes = [m]; guardar(); pintarMensaje(m);
-  $("chat").appendChild(frasesInicio()); bajar();
+  $("chat").appendChild(frasesInicio());
+  $("zona").scrollTop = 0; // al empezar se ve la bienvenida completa
 }
 /* La voz y su descarga se activan con el primer toque de la persona (los navegadores no dejan sonar antes). */
 let primerToque = false;
@@ -528,7 +558,7 @@ $("bVoz").onclick = () => {
   $("bVoz").textContent = S.voz ? "🔊 Voz" : "🔈 Voz apagada";
   if(!S.voz) callar();
 };
-$("bGenero").onclick = () => cambiarAgente(S.genero === "mujer" ? "hombre" : "mujer");
+$("bGenero").onclick = () => abrirCambioAgente();
 
 $("bNota").onclick = () => { const l = $("notaLarga"); l.classList.toggle("oculto"); $("bNota").textContent = l.classList.contains("oculto") ? "Más información" : "Menos"; };
 $("bNuevo").onclick = () => {
