@@ -271,7 +271,7 @@ function pdf(datos) {
           { cajas: true }
         ]), [0.39, 0.39, 0.22]);
       });
-      espacio(80);
+      espacio(120); // la leyenda de los 4 niveles siempre entera en la misma página
       parrafo(LEYENDA, { s: 9.5, f: "S" });
       biblioteca.INDICADORES.forEach(t => parrafo(t, { s: 9.5, c: "#3a4060", x: M + 12, w: ANCHO - 12 }));
     }
