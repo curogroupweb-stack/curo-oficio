@@ -65,7 +65,8 @@ html.embebido .pie{display:none}
 #planes.ver{display:block}
 #planes .pl-head{position:sticky;top:0;z-index:2;background:rgba(255,255,255,.97);border-bottom:1px solid #e6edf1;padding:12px 18px;display:flex;align-items:center;justify-content:space-between}
 #planes .pl-head b{font-size:17px}
-#planes .pl-x{border:0;background:#edf2f5;width:38px;height:38px;border-radius:50%;font-size:22px;cursor:pointer;color:var(--navy)}
+#planes .pl-x{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--navy)}
+#planes .pl-head span{width:70px}
 #planes .pl-wrap{max-width:1020px;margin:0 auto;padding:24px 16px 50px}
 #planes .pl-hero{text-align:center;max-width:640px;margin:0 auto 20px}
 #planes .pl-hero h1{font-size:28px;margin:6px 0 8px;line-height:1.2}
@@ -137,6 +138,7 @@ html.embebido .pie{display:none}
 #cuenta .estado{color:var(--muted)}
 #cuenta .btn{padding:6px 12px;font-size:13px}
 #cuenta .estado{font-size:12.5px}
+#cuenta .quien{display:block;font-size:11.5px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -655,14 +657,21 @@ const PLANES = [
 const euros = n => n.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
 /* Planes de pago: fichas de la Tienda CURO (Stripe). La cuenta CURO dice qué planes tiene la persona. */
 const PLAN_IDS = { dossier: "3ab829b3-83e3-4c92-8382-24540e1d9151", completo: "af0578b1-3983-4e08-a1c8-edb6431014d0" };
-S.planes = [];
+S.planes = []; S.planesLibres = false;
+const idsPlanes = () => S.planes.map(x => typeof x === "string" ? x : x.id);
 function tienePlan(id){
-  if(id === "completo") return S.planes.includes(PLAN_IDS.completo);
-  return S.planes.includes(PLAN_IDS.dossier) || S.planes.includes(PLAN_IDS.completo);
+  const ids = idsPlanes();
+  if(id === "completo") return ids.includes(PLAN_IDS.completo);
+  return ids.includes(PLAN_IDS.dossier) || ids.includes(PLAN_IDS.completo);
 }
 async function cargarPlanes(){
   const p = puente(); if(!p || !p.planes) return;
-  try{ S.planes = await p.planes(); }catch(e){ registrar("planes-leer", e); }
+  try{
+    const s = await leerSesion();
+    if(!s){ S.planes = []; S.planesLibres = false; return; }   // sin sesión no hay planes
+    S.planes = await p.planes();
+    S.planesLibres = S.planes.length > 0 && S.planes.every(x => x && x.libre);
+  }catch(e){ registrar("planes-leer", e); }
 }
 
 function abrirPlanes(motivo){
@@ -674,12 +683,12 @@ function abrirPlanes(motivo){
       <div class="pl-desglose"><div><span>Precio sin IVA</span><span>${euros(base)}</span></div><div><span>IVA (21 %)</span><span>${euros(iva)}</span></div><div class="tot"><span>Total</span><span>${euros(p.precio)}</span></div></div>`
       : `<div class="pl-precio">0 €</div><div class="pl-nota">Para siempre</div>`;
     const btn = p.precio===0 ? `<button class="pl-btn sec" disabled>Es el que estás usando</button>`
-      : tienePlan(p.id) ? `<button class="pl-btn sec" data-plan="${p.id}">✓ Ya lo tienes · Ir al dossier</button>`
+      : tienePlan(p.id) ? `<button class="pl-btn sec" data-plan="${p.id}">${S.planesLibres ? "✓ Acceso libre (cuenta de administración)" : "✓ Ya lo compraste"} · Ir al dossier</button>`
       : `<button class="pl-btn pri" data-plan="${p.id}">Pagar ${p.precio} € · ${p.nombre}</button>`;
     const lis = p.items.map(i => `<li${i[1]?' class="pronto"':''}>${i[0]}${i[1]?' (muy pronto)':''}</li>`).join("");
     return `<article class="pl-card${p.destacado?' feat':''}"><span class="pl-tag">${p.tag}</span><h3>${p.nombre}</h3>${precio}<ul>${lis}</ul>${btn}</article>`;
   }).join("");
-  x.innerHTML = `<div class="pl-head"><b>CURO Oficio · Planes</b><button class="pl-x" aria-label="Cerrar">×</button></div>
+  x.innerHTML = `<div class="pl-head"><button class="pl-x" aria-label="Volver a CURO Oficio">← Volver</button><b>CURO Oficio · Planes</b><span></span></div>
   <div class="pl-wrap"><div class="pl-hero"><span class="pl-tag">ELIGE TU PLAN</span><h1>Prepara tu acreditación sin perderte</h1>
   <p>${motivo || "Empieza gratis. Cuando tengas todo hablado, llévate tu dossier listo para presentar."} Los precios incluyen IVA.</p></div>
   <label class="pl-consent" id="plConsent"><input type="checkbox" id="plConsentCb"><span>He leído y acepto los <a href="/terminos-venta" target="_blank" rel="noopener">Términos de venta</a>. Pido el acceso inmediato a este contenido digital y entiendo que, al recibirlo, pierdo el derecho de desistimiento.</span></label>
@@ -710,6 +719,12 @@ async function elegirPlan(id){
 }
 // La web de CURO llama a estas funciones: al volver a abrir CURO Oficio y después de un pago confirmado.
 window.curoOficioAlVolver = () => { $("planes").classList.remove("ver"); const c = $("cambioAgente"); if(c) c.remove(); };
+// Botón «Volver» de la web: si hay una pantalla abierta (Planes o Cambiar agente), la cierra y avisa que ya volvió.
+window.curoOficioCerrarVentana = () => {
+  const abierta = $("planes").classList.contains("ver") || !!$("cambioAgente");
+  if(abierta) window.curoOficioAlVolver();
+  return abierta;
+};
 window.curoOficioPagoOk = async () => {
   await cargarPlanes(); window.curoOficioAlVolver();
   if(tienePlan("dossier")){
@@ -811,6 +826,7 @@ function pintarCuenta(){
   const t = document.createElement("div"); t.className = "txt";
   if(CUENTA.sesion){
     t.innerHTML = "💾 <span class='estado'>Tu avance se guarda en tu cuenta</span>";
+    const q = document.createElement("small"); q.className = "quien"; q.textContent = CUENTA.sesion.email || ""; t.appendChild(q);
     c.appendChild(t);
   } else {
     t.textContent = "💾 Entra para guardar tu avance.";
