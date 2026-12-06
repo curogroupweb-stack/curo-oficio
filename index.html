@@ -796,7 +796,7 @@ async function elegirPlan(id, verPago){
   if(!s){
     msg.textContent = "Para comprar, primero entra con tu cuenta CURO (así el plan queda guardado en tu cuenta). ";
     const b = document.createElement("button"); b.className = "pl-btn pri"; b.textContent = "Entrar"; b.style.marginLeft = "6px";
-    b.onclick = () => { p.entrar(); esperarSesion(); }; msg.appendChild(b); return;
+    b.onclick = () => { p.entrar("planes"); esperarSesion(); }; msg.appendChild(b); return;
   }
   const cb = $("plConsentCb");
   if(!cb.checked){ $("plConsent").classList.add("err"); $("plConsent").scrollIntoView({ block: "center", behavior: "smooth" }); msg.textContent = "Para continuar, marca la casilla de los Términos de venta."; return; }
@@ -805,6 +805,12 @@ async function elegirPlan(id, verPago){
   try{ await p.comprar(PLAN_IDS[id], true); }
   catch(e){ msg.textContent = e.message || "No se pudo iniciar el pago. Prueba de nuevo."; btns.forEach(b => b.disabled = false); registrar("planes-pagar", e); }
 }
+// Después de entrar con su cuenta desde los planes, la web vuelve a abrir esta pantalla para que siga con la compra.
+window.curoOficioAbrirPlanes = async () => {
+  const ses = await leerSesion(); if(ses && !CUENTA.sesion) await conectarCuenta(ses);
+  await cargarPlanes(); abrirPlanes();
+  const m = $("plMsg"); if(m && ses) m.textContent = "Ya entraste con tu cuenta. Elige tu plan y marca la casilla para pagar.";
+};
 // La web de CURO llama a estas funciones: al volver a abrir CURO Oficio y después de un pago confirmado.
 window.curoOficioAlVolver = () => { $("planes").classList.remove("ver"); const c = $("cambioAgente"); if(c) c.remove(); };
 // Botón «Volver» de la web: si hay una pantalla abierta (Planes o Cambiar agente), la cierra y avisa que ya volvió.
