@@ -302,7 +302,7 @@ function carpeta(d, op = {}) {
       "Presenta copias y guarda siempre los originales.",
       "Si lo presentas por internet, escanea cada papel en PDF y ponle un nombre claro (por ejemplo «Anexo IV empresa»).",
       "Escribe tu nombre en todas las hojas sueltas.",
-      "¿Dudas? Escríbenos a hola@curogroup.net o pregunta en la comunidad CURO de Telegram: https://t.me/+ELTwSzCUHCplODVh"
+      "¿Dudas? Escríbenos a hola@curogroup.net o pregunta en la comunidad CURO de Telegram: https://t.me/curogroup"
     ] }
   ];
 

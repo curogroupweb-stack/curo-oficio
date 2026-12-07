@@ -186,7 +186,7 @@ html.embebido .pie{display:none}
     <textarea id="texto" rows="1" placeholder="Toca el micrófono y habla, o escribe aquí"></textarea>
     <button class="btn primary enviar" id="bEnviar">Enviar</button>
   </footer>
-  <div id="nota"><span>CURO Oficio te ayuda a preparar el trámite; no es un organismo oficial. No compartas números de documentos ni datos de salud.</span> <button type="button" id="bNota">Más información</button><div class="ayuda">¿Dudas o problemas? Escríbenos a <a href="mailto:hola@curogroup.net?subject=Ayuda%20con%20CURO%20Oficio" target="_top">hola@curogroup.net</a> · <a href="https://t.me/+ELTwSzCUHCplODVh" target="_blank" rel="noopener" class="tg">Pregunta en la comunidad CURO de Telegram</a></div><div id="notaLarga" class="oculto">La acreditación la da siempre la administración de tu comunidad autónoma. Tus respuestas las procesa un servicio de inteligencia artificial. Si entras con tu cuenta CURO, guardamos la conversación para que sigas otro día; «Empezar de nuevo» la borra.</div></div>
+  <div id="nota"><span>CURO Oficio te ayuda a preparar el trámite; no es un organismo oficial. No compartas números de documentos ni datos de salud.</span> <button type="button" id="bNota">Más información</button><div class="ayuda">¿Dudas o problemas? Escríbenos a <a href="mailto:hola@curogroup.net?subject=Ayuda%20con%20CURO%20Oficio" target="_top">hola@curogroup.net</a> · <a href="https://t.me/curogroup" target="_blank" rel="noopener" class="tg">Pregunta en la comunidad CURO de Telegram</a></div><div id="notaLarga" class="oculto">La acreditación la da siempre la administración de tu comunidad autónoma. Tus respuestas las procesa un servicio de inteligencia artificial. Si entras con tu cuenta CURO, guardamos la conversación para que sigas otro día; «Empezar de nuevo» la borra.</div></div>
   <div class="pie">© 2026 CURO Group · Todos los derechos reservados</div>
 </div>
 <section id="planes" aria-label="Planes de CURO Oficio"></section>
@@ -875,7 +875,7 @@ async function bajarDossier(formato, boton){
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
     if(!document.querySelector(".festejo")){
       const f = document.createElement("div"); f.className = "festejo";
-      f.innerHTML = `<img src="agente/lola-celebra.png" alt="" width="80" height="80"><span><b>¡Tu carpeta está lista!</b> Empieza por la página «Cómo usar esta carpeta»: ahí ves qué ya está hecho y qué completas tú. ¿Te surge una duda con el trámite? <a href="https://t.me/+ELTwSzCUHCplODVh" target="_blank" rel="noopener">Pregunta en la comunidad CURO de Telegram</a>.</span>`;
+      f.innerHTML = `<img src="agente/lola-celebra.png" alt="" width="80" height="80"><span><b>¡Tu carpeta está lista!</b> Empieza por la página «Cómo usar esta carpeta»: ahí ves qué ya está hecho y qué completas tú. ¿Te surge una duda con el trámite? <a href="https://t.me/curogroup" target="_blank" rel="noopener">Pregunta en la comunidad CURO de Telegram</a>.</span>`;
       $("chat").appendChild(f); bajar();
     }
   }catch(e){ mostrarError(e.message); registrar("dossier", e); }
